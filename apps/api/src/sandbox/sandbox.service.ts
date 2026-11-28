@@ -3,7 +3,9 @@ import { eq } from 'drizzle-orm';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { sandboxes, type Sandbox } from '../db/schema.js';
 import { volumeChatStorage, type ChatStorage } from './chat-storage.js';
+import { config } from '../config.js';
 import { startDevServer } from './dev-server.js';
+import { scrubSavedKeys } from './scrub-saved-keys.js';
 import {
   connectOpenSandbox,
   createOpenSandbox,
@@ -61,7 +63,7 @@ export class SandboxService {
     if (row.status !== 'ready') return toState(row);
 
     const live = await liveness(row.sandboxId);
-    if (live === 'running') return toState(row);
+    if (live === 'running' || live === 'outdated') return toState(row);
     // Can't tell whether the container is alive: report it, change nothing, check again next poll.
     if (live === 'unreachable') return { status: 'error', error: UNREACHABLE };
     this.logger.warn(`Sandbox ${row.sandboxId} of chat ${chatId} is gone; starting a new one`);
@@ -102,6 +104,7 @@ export class SandboxService {
       }
     }
 
+    if (live === 'outdated') this.logger.log(`Sandbox ${row?.sandboxId} of chat ${chatId} is outdated; replacing it`);
     // Otherwise start fresh. Kill leftovers first so a chat never owns two containers.
     this.sessions.delete(chatId);
     await this.save(chatId, { status: 'starting', error: null, sandboxId: null });
@@ -112,6 +115,7 @@ export class SandboxService {
         volumes: this.storage.volumes(chatId),
       });
       await this.storage.restore(chatId, session);
+      await scrubSavedKeys(session, [config.ANTHROPIC_API_KEY, config.OPENROUTER_API_KEY]);
       this.sessions.set(chatId, session);
       await this.save(chatId, { status: 'ready', sandboxId: session.id });
       // A new container has no processes: bring the app's dev server back, without waiting for it.
@@ -144,11 +148,17 @@ const toState = ({ status, error }: Sandbox): SandboxState => ({ status, error }
 
 const UNREACHABLE = "Can't reach the sandbox service. Retrying…";
 
-/** "gone" means OpenSandbox says so; "unreachable" means we couldn't ask it. */
-async function liveness(sandboxId: string | null): Promise<'running' | 'gone' | 'unreachable'> {
+/**
+ * "gone" means OpenSandbox says so; "unreachable" means we couldn't ask it. "outdated" is
+ * running but of an older generation: it keeps serving until the chat's next start
+ * (ensure), which replaces it, so a running turn is never cut off.
+ */
+async function liveness(sandboxId: string | null): Promise<'running' | 'outdated' | 'gone' | 'unreachable'> {
   if (!sandboxId) return 'gone';
   try {
-    return (await getOpenSandboxState(sandboxId)) === 'Running' ? 'running' : 'gone';
+    const sandbox = await getOpenSandboxState(sandboxId);
+    if (sandbox?.state !== 'Running') return 'gone';
+    return sandbox.current ? 'running' : 'outdated';
   } catch {
     return 'unreachable';
   }

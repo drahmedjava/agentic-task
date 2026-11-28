@@ -71,7 +71,7 @@ export async function createOpenSandbox(options: {
     networkPolicy: SANDBOX_NETWORK_POLICY,
     // The egress proxy that injects real keys outside the sandbox (see credential-vault.ts).
     credentialProxy: { enabled: true },
-    metadata: options.metadata,
+    metadata: { ...options.metadata, generation: SANDBOX_GENERATION },
     volumes: options.volumes,
     signal: options.abortSignal,
   });
@@ -87,9 +87,18 @@ export async function connectOpenSandbox(sandboxId: string): Promise<OpenSandbox
 const manager = SandboxManager.create({ connectionConfig });
 
 /** OpenSandbox lifecycle state ("Running", "Terminated", ...), or null if the sandbox is gone. */
-export async function getOpenSandboxState(sandboxId: string): Promise<string | null> {
+/**
+ * Bumped when existing sandboxes must be recreated to pick up a change (e.g. the network
+ * policy and credential proxy): an older sandbox is replaced at its chat's next start.
+ * 2: outbound traffic denied by default, keys brokered outside the sandbox.
+ */
+export const SANDBOX_GENERATION = '2';
+
+/** The sandbox's state ("Running"...) and whether it is of the current generation; null if gone. */
+export async function getOpenSandboxState(sandboxId: string) {
   const info = await nullIfMissing(() => manager.getSandboxInfo(sandboxId));
-  return info?.status.state ?? null;
+  if (!info) return null;
+  return { state: info.status.state, current: info.metadata?.generation === SANDBOX_GENERATION };
 }
 
 /** Kills every sandbox whose metadata matches, e.g. all sandboxes of one chat. */
