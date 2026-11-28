@@ -13,6 +13,7 @@ import type {
 } from '@ai-sdk/provider-utils';
 import { ConnectionConfig, Sandbox, SandboxManager, type Execution } from '@alibaba-group/opensandbox';
 import { config } from '../config.js';
+import type { SandboxVolume } from './chat-storage.js';
 
 type SandboxRunResult = Awaited<ReturnType<SandboxSession['run']>>;
 
@@ -37,6 +38,7 @@ const connectionConfig = new ConnectionConfig({
 export async function createOpenSandbox(options: {
   metadata: Record<string, string>;
   env?: Record<string, string>;
+  volumes?: SandboxVolume[];
   abortSignal?: AbortSignal;
 }): Promise<OpenSandboxSession> {
   const sandbox = await Sandbox.create({
@@ -47,6 +49,7 @@ export async function createOpenSandbox(options: {
     resource: { cpu: '2', memory: '4Gi' },
     env: options.env ?? {},
     metadata: options.metadata,
+    volumes: options.volumes,
     signal: options.abortSignal,
   });
   return new OpenSandboxSession(sandbox);

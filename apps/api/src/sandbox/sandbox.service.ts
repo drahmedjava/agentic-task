@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { sandboxes, type Sandbox } from '../db/schema.js';
+import { volumeChatStorage, type ChatStorage } from './chat-storage.js';
 import {
   connectOpenSandbox,
   createOpenSandbox,
@@ -24,6 +25,8 @@ export class SandboxService {
   // callers share one container.
   private readonly sessions = new Map<string, OpenSandboxSession>();
   private readonly pending = new Map<string, Promise<OpenSandboxSession>>();
+  // The chat's files outlive its containers; swap this for object storage later.
+  private readonly storage: ChatStorage = volumeChatStorage;
 
   constructor(@InjectDb() private readonly db: Db) {}
 
@@ -96,7 +99,11 @@ export class SandboxService {
     await this.save(chatId, { status: 'starting', error: null, sandboxId: null });
     try {
       await killOpenSandboxes({ chatId });
-      const session = await createOpenSandbox({ metadata: { app: 'agent-workspace', chatId } });
+      const session = await createOpenSandbox({
+        metadata: { app: 'agent-workspace', chatId },
+        volumes: this.storage.volumes(chatId),
+      });
+      await this.storage.restore(chatId, session);
       this.sessions.set(chatId, session);
       await this.save(chatId, { status: 'ready', sandboxId: session.id });
       return session;

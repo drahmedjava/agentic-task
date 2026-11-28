@@ -9,7 +9,8 @@
     "dev": "concurrently -n api,web -c blue,magenta \"pnpm --filter api dev\" \"pnpm --filter web dev\"",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "sandbox:image": "docker build -t agent-workspace-sandbox:1 docker/sandbox"
+    "sandbox:image": "docker build -t agent-workspace-sandbox:1 docker/sandbox",
+    "clean:volumes": "sh scripts/clean-volumes.sh"
   },
   "devDependencies": {
     "concurrently": "10.0.7",
