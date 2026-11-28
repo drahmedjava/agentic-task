@@ -1,2 +1,5 @@
 packages:
   - apps/*
+
+saveExact: true
+engineStrict: true
