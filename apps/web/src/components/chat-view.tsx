@@ -95,7 +95,9 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status={status} disabled={!text.trim() && !busy} />
+            {/* Stop asks the server to end the turn; the stream then finishes on its own,
+                with the partial answer kept. (useChat's stop() would only disconnect.) */}
+            <PromptInputSubmit status={status} onStop={() => void api.stopTurn(chatId)} disabled={!text.trim() && !busy} />
           </PromptInputFooter>
         </PromptInput>
       </div>

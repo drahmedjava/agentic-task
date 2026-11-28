@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
 import { pipeUIMessageStreamToResponse, UI_MESSAGE_STREAM_HEADERS, type UIMessage } from 'ai';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -50,6 +50,13 @@ export class TurnsController {
       // client disconnects (refresh), and lets the next page load resume it.
       consumeSseStream: ({ stream: sse }) => this.streams.publish(id, sse),
     });
+  }
+
+  /** The Stop button. useChat's own stop() only disconnects; the turn would keep running. */
+  @Post('stop')
+  @HttpCode(204)
+  stop(@Param('id', ParseUUIDPipe) id: string) {
+    this.turns.stop(id);
   }
 
   /** useChat calls this on mount (resume: true): 204 when no answer is streaming. */

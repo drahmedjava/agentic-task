@@ -5,6 +5,7 @@ import {
   convertToModelMessages,
   createIdGenerator,
   createUIMessageStream,
+  isToolUIPart,
   toUIMessageStream,
   type UIMessage,
 } from 'ai';
@@ -24,8 +25,9 @@ const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
 @Injectable()
 export class TurnsService {
   private readonly logger = new Logger(TurnsService.name);
-  // Chats with a turn in progress (one at a time per chat), resolved once the turn is saved.
-  private readonly running = new Map<string, Promise<void>>();
+  // Chats with a turn in progress (one at a time per chat): how to stop it, and a
+  // promise that resolves once the turn is saved.
+  private readonly running = new Map<string, { abort: AbortController; saved: Promise<void> }>();
 
   constructor(
     private readonly chats: ChatsService,
@@ -39,7 +41,8 @@ export class TurnsService {
     const chat = await this.chats.get(chatId);
     if (this.running.has(chatId)) throw new ConflictException('The agent is still working on the previous message');
     let saved!: () => void;
-    this.running.set(chatId, new Promise<void>((resolve) => (saved = resolve)));
+    const abort = new AbortController();
+    this.running.set(chatId, { abort, saved: new Promise<void>((resolve) => (saved = resolve)) });
     const finish = () => {
       this.running.delete(chatId);
       saved();
@@ -61,16 +64,25 @@ export class TurnsService {
         // Errors before or during the turn reach the client as an error part, not a dropped connection.
         onError,
         execute: async ({ writer }) => {
-          const sandbox = await this.sandboxes.ensure(chatId);
-          const agent = getAgent(chat.harness as HarnessId, chat.model);
-          session = await this.agentSessions.open(chatId, agent, sandbox);
-          // The session holds the conversation; send only the new message.
-          const result = await agent.stream({ session, messages: await convertToModelMessages([message]) });
-          writer.merge(toUIMessageStream({ stream: result.stream, onError }));
-        },
-        onEnd: async ({ responseMessage }) => {
           try {
-            if (responseMessage.parts.length > 0) await this.chats.saveMessage(chatId, responseMessage);
+            const sandbox = await this.sandboxes.ensure(chatId);
+            const agent = getAgent(chat.harness as HarnessId, chat.model);
+            session = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
+            // The session holds the conversation; send only the new message.
+            const result = await agent.stream({
+              session,
+              messages: await convertToModelMessages([message]),
+              abortSignal: abort.signal,
+            });
+            writer.merge(toUIMessageStream({ stream: result.stream, onError }));
+          } catch (error) {
+            if (!abort.signal.aborted) throw error; // stopped before the agent started: not an error
+          }
+        },
+        onEnd: async ({ responseMessage, isAborted }) => {
+          try {
+            const answer = isAborted ? markUnfinishedToolsStopped(responseMessage) : responseMessage;
+            if (answer.parts.length > 0) await this.chats.saveMessage(chatId, answer);
             if (session) await this.agentSessions.park(chatId, session);
             await this.streams.end(chatId);
           } catch (error) {
@@ -88,6 +100,21 @@ export class TurnsService {
 
   /** Resolves once the chat's current turn (if any) has been saved. */
   async saved(chatId: string) {
-    await this.running.get(chatId);
+    await this.running.get(chatId)?.saved;
   }
+
+  /** Stops the chat's turn; the stream ends cleanly and the partial answer is saved. */
+  stop(chatId: string) {
+    this.running.get(chatId)?.abort.abort();
+  }
+}
+
+/** Tool calls cut off by Stop would otherwise show as running forever. */
+function markUnfinishedToolsStopped(message: UIMessage): UIMessage {
+  const parts = message.parts.map((part) =>
+    isToolUIPart(part) && (part.state === 'input-streaming' || part.state === 'input-available')
+      ? ({ ...part, input: part.input ?? {}, state: 'output-error', errorText: 'Stopped by the user' } as UIMessage['parts'][number])
+      : part,
+  );
+  return { ...message, parts };
 }

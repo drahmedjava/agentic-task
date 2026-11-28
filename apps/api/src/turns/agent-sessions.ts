@@ -16,7 +16,12 @@ export class AgentSessions {
   constructor(@InjectDb() private readonly db: Db) {}
 
   /** Resumes the chat's session, or starts one if there is none (or it can't be resumed). */
-  async open(chatId: string, agent: HarnessAgent, sandbox: OpenSandboxSession): Promise<HarnessAgentSession> {
+  async open(
+    chatId: string,
+    agent: HarnessAgent,
+    sandbox: OpenSandboxSession,
+    abortSignal?: AbortSignal,
+  ): Promise<HarnessAgentSession> {
     const saved = await this.db.query.agentSessions.findFirst({ where: eq(agentSessions.chatId, chatId) });
     if (saved) {
       try {
@@ -24,8 +29,10 @@ export class AgentSessions {
           sessionId: chatId,
           sandboxSession: sandbox,
           resumeFrom: saved.state as HarnessAgentResumeSessionState,
+          abortSignal,
         });
       } catch (error) {
+        if (abortSignal?.aborted) throw error;
         // The agent loses its memory of the conversation, but the chat keeps working.
         this.logger.warn(`Could not resume the agent session of chat ${chatId}, starting a new one: ${error}`);
       }
@@ -34,7 +41,7 @@ export class AgentSessions {
     // the harness only replaces old bridges when resuming. Stop it before starting fresh.
     // ("[b]" keeps pkill from matching the shell running this command.)
     await sandbox.run({ command: "pkill -f '[b]ridge.mjs' || true" });
-    return agent.createSession({ sessionId: chatId, sandboxSession: sandbox });
+    return agent.createSession({ sessionId: chatId, sandboxSession: sandbox, abortSignal });
   }
 
   /** Parks the session after a turn and saves what's needed to resume it. */

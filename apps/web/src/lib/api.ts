@@ -29,6 +29,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   agents: () => request<Agent[]>('/agents'),
   listChats: () => request<ChatSummary[]>('/chats'),
+  stopTurn: (id: string) => request<void>(`/chats/${id}/stop`, { method: 'POST' }),
   messages: (id: string) => request<UIMessage[]>(`/chats/${id}/messages`),
   createChat: (body: { harness: string; model: string }) =>
     request<ChatSummary>('/chats', { method: 'POST', body: JSON.stringify(body) }),
