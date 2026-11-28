@@ -17,11 +17,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import type { ChatSummary } from '@/lib/api'
+import { StatusPill } from '@/components/sandbox-badge'
+import type { Agent, ChatSummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 type Props = {
   chats: ChatSummary[]
+  agents: Agent[] // for the agent and model names on each chat
   activeId: string | null
   onNew: () => void
   onOpen: (id: string) => void
@@ -29,7 +31,7 @@ type Props = {
   onDelete: (id: string) => void
 }
 
-export function ChatSidebar({ chats, activeId, onNew, onOpen, onRename, onDelete }: Props) {
+export function ChatSidebar({ chats, agents, activeId, onNew, onOpen, onRename, onDelete }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ChatSummary | null>(null)
 
@@ -59,9 +61,9 @@ export function ChatSidebar({ chats, activeId, onNew, onOpen, onRename, onDelete
             ) : (
               <button className="flex min-w-0 flex-1 flex-col gap-1 text-left" onClick={() => onOpen(chat.id)}>
                 <span className="truncate text-sm">{chat.title}</span>
-                <span className="flex gap-1">
-                  <Badge variant="outline">{chat.harness}</Badge>
-                  {chat.sandboxStatus && <Badge variant="secondary">{chat.sandboxStatus}</Badge>}
+                <span className="flex flex-wrap gap-1">
+                  <AgentBadges agents={agents} chat={chat} />
+                  {chat.sandboxStatus && <StatusPill status={chat.sandboxStatus} />}
                 </span>
               </button>
             )}
@@ -133,5 +135,21 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (title: str
         if (e.key === 'Escape') onDone(null)
       }}
     />
+  )
+}
+
+/** The chat's agent and model by name, e.g. "OpenCode" "DeepSeek V4.1 Flash". */
+function AgentBadges({ agents, chat }: { agents: Agent[]; chat: ChatSummary }) {
+  const agent = agents.find((a) => a.id === chat.harness)
+  const model = agent?.models.find((m) => m.id === chat.model)
+  // Drop the "(OpenRouter)" kind of suffix here; the full name is in the tooltip.
+  const modelName = model?.label.replace(/\s*\(.*\)$/, '') ?? chat.model
+  return (
+    <>
+      <Badge variant="outline">{agent?.label ?? chat.harness}</Badge>
+      <Badge variant="outline" className="max-w-full" title={model?.label ?? chat.model}>
+        <span className="truncate">{modelName}</span>
+      </Badge>
+    </>
   )
 }

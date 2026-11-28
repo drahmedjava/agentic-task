@@ -46,6 +46,7 @@ export default function App() {
     >
       <ChatSidebar
         chats={chats.chats}
+        agents={agents}
         activeId={chatId}
         onNew={newChat}
         onOpen={openChat}
