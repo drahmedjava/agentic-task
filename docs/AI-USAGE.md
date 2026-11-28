@@ -36,4 +36,4 @@ Claude wrote most of the code and drafts of the docs. I reviewed each phase, tes
 - **Cost.** My key has credit, so I asked it to keep real model calls tiny and few. It mostly used one-line prompts and the cheapest models, and the integration tests use a fake agent, so they never call a model. What a turn costs is measured in [NUMBERS.md](NUMBERS.md).
 - **One thing it couldn't explain:** a test chat disappeared during testing, and it couldn't find the cause. It checked that the test suite and the measure script don't touch the dev database, and said so rather than guessing.
 
-I've read every line in this repo and can explain it. Where I'd have done something differently, the reason is in [DECISIONS.md](../DECISIONS.md).
+The reasons behind the main choices are in [DECISIONS.md](../DECISIONS.md).

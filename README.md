@@ -42,27 +42,7 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 
 ## Architecture
 
-```
- Browser (React · AI Elements · useChat)
-   │  REST: chats, files, preview      SSE: one turn's answer        GET /stream: resume after refresh
-   ▼
- NestJS API ─────────────────────────────────────────────────────────────────────────────────────┐
-   ChatsService ──► Postgres: chats, messages (UIMessage parts), sandboxes, agent_sessions (resume) │
-   TurnsService ─ the turn loop:                                                                   │
-     save user msg → SandboxService.ensure → AgentSessions.open (resume) → HarnessAgent.stream     │
-     → toUIMessageStream → SSE to browser, teed into Redis (ResumableStreams)                       │
-     → save after every step → on end: park the session (detach)                                   │
-   SandboxService ─ one sandbox per chat; liveness check, replace once, restart dev server         │
-   OpenSandboxSession ─ implements the harness sandbox interface (files, run/spawn, ports)          │
-   ▼                                                                                              │
- OpenSandbox server (Docker runtime)                                                              │
-   ▼                                                                                              │
- Sandbox container per chat (node user, 2 CPU / 4 GiB)                                            │
-   /workspace and /home/node on per-chat Docker volumes (survive container replacement)          │
-   harness bridge :4000 ◄── WebSocket from the API (via OpenSandbox's port proxy) ◄────────────────┘
-   claude / opencode CLI ──► Anthropic / OpenRouter
-   app dev server :8080 ◄── the Preview iframe loads it directly (port published on 127.0.0.1)
-```
+![Architecture: browser, NestJS API, Postgres, Redis, OpenSandbox and one sandbox container per chat](docs/architecture.svg)
 
 **One turn:**
 1. The browser posts the new message.

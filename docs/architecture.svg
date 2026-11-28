@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1330" height="800" viewBox="0 0 1330 800" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Agent Workspace architecture</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <style>
+      .box { stroke-width: 1.5; rx: 12; }
+      .title { font-size: 17px; font-weight: 600; fill: #0f172a; }
+      .sub { font-size: 12.5px; fill: #475569; }
+      .item { font-size: 13.5px; fill: #0f172a; }
+      .itemsub { font-size: 12px; fill: #475569; }
+      .label { font-size: 12.5px; fill: #334155; }
+      .line { stroke: #475569; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .both { marker-start: url(#arrow); }
+    </style>
+  </defs>
+
+  <!-- White background so it reads in dark mode too -->
+  <rect width="1330" height="800" fill="#ffffff"/>
+
+  <!-- Browser -->
+  <rect class="box" x="30" y="110" width="260" height="300" fill="#f8fafc" stroke="#94a3b8"/>
+  <text class="title" x="50" y="142">Browser</text>
+  <text class="sub" x="50" y="162">React · Vite · shadcn/ui · AI Elements</text>
+  <g>
+    <rect x="48" y="182" width="224" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text class="item" x="62" y="209">Chats sidebar</text>
+    <rect x="48" y="236" width="224" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text class="item" x="62" y="263">Chat · useChat (resume)</text>
+    <rect x="48" y="290" width="224" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text class="item" x="62" y="317">Files tab (read-only)</text>
+    <rect x="48" y="344" width="224" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text class="item" x="62" y="371">Preview tab (iframe)</text>
+  </g>
+
+  <!-- NestJS API -->
+  <rect class="box" x="360" y="110" width="420" height="440" fill="#eff6ff" stroke="#60a5fa"/>
+  <text class="title" x="380" y="142">NestJS API</text>
+  <text class="sub" x="380" y="162">owns chats, sandboxes and the agent turn loop</text>
+  <g>
+    <rect x="378" y="176" width="384" height="44" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text class="item" x="392" y="203">ChatsService</text><text class="itemsub" x="510" y="203">chats and messages</text>
+    <rect x="378" y="228" width="384" height="44" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text class="item" x="392" y="255" font-weight="600">TurnsService</text><text class="itemsub" x="510" y="255">the turn loop: stream, stop, save each step</text>
+    <rect x="378" y="280" width="384" height="44" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text class="item" x="392" y="307">AgentSessions</text><text class="itemsub" x="510" y="307">park and resume the agent session</text>
+    <rect x="378" y="332" width="384" height="44" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text class="item" x="392" y="359">ResumableStreams</text><text class="itemsub" x="525" y="359">copy of each answer in Redis</text>
+    <rect x="378" y="384" width="384" height="44" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text class="item" x="392" y="411">SandboxService</text><text class="itemsub" x="510" y="411">one sandbox per chat; replace once</text>
+    <rect x="378" y="436" width="384" height="44" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text class="item" x="392" y="463" font-weight="600">OpenSandboxSession</text><text class="itemsub" x="540" y="463">the harness sandbox interface</text>
+    <rect x="378" y="488" width="384" height="44" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text class="item" x="392" y="515">HarnessAgent</text><text class="itemsub" x="510" y="515">Claude Code · OpenCode adapters</text>
+  </g>
+
+  <!-- Postgres and Redis -->
+  <rect class="box" x="360" y="610" width="200" height="96" fill="#f0fdf4" stroke="#4ade80"/>
+  <text class="title" x="378" y="640">Postgres</text>
+  <text class="sub" x="378" y="662">chats · messages</text>
+  <text class="sub" x="378" y="680">sandboxes · agent sessions</text>
+  <rect class="box" x="580" y="610" width="200" height="96" fill="#f0fdf4" stroke="#4ade80"/>
+  <text class="title" x="598" y="640">Redis</text>
+  <text class="sub" x="598" y="662">resumable streams</text>
+  <text class="sub" x="598" y="680">(refresh mid-answer)</text>
+
+  <!-- Model providers -->
+  <rect class="box" x="890" y="30" width="400" height="80" fill="#faf5ff" stroke="#c084fc"/>
+  <text class="title" x="910" y="62">Model providers</text>
+  <text class="sub" x="910" y="84">Anthropic API · OpenRouter (GPT, Gemini, DeepSeek)</text>
+
+  <!-- OpenSandbox server -->
+  <rect class="box" x="890" y="170" width="400" height="80" fill="#fff7ed" stroke="#fb923c"/>
+  <text class="title" x="910" y="202">OpenSandbox server</text>
+  <text class="sub" x="910" y="224">Docker runtime · runs locally via docker compose</text>
+
+  <!-- Sandbox container -->
+  <rect class="box" x="890" y="310" width="400" height="400" fill="#fff7ed" stroke="#fb923c"/>
+  <text class="title" x="910" y="342">Sandbox container, one per chat</text>
+  <text class="sub" x="910" y="362">node user · 2 CPU · 4 GiB · Node 24 · Python 3</text>
+  <g>
+    <rect x="908" y="376" width="364" height="44" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+    <text class="item" x="922" y="403">Harness bridge :4000</text><text class="itemsub" x="1075" y="403">pre-installed in the image</text>
+    <rect x="908" y="436" width="364" height="44" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+    <text class="item" x="922" y="463">Agent CLI</text><text class="itemsub" x="1000" y="463">claude · opencode</text>
+    <rect x="908" y="496" width="364" height="44" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+    <text class="item" x="922" y="523">App dev server :8080</text><text class="itemsub" x="1075" y="523">started by start-server.sh</text>
+    <rect x="908" y="572" width="364" height="116" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-dasharray="5 4"/>
+    <text class="item" x="922" y="600" font-weight="600">Per-chat Docker volumes</text>
+    <text class="itemsub" x="922" y="622">/workspace (the app) · /home/node (agent session)</text>
+    <text class="itemsub" x="922" y="642">outlive the container: a replaced sandbox</text>
+    <text class="itemsub" x="922" y="660">gets its files, memory and app back</text>
+  </g>
+
+  <!-- Browser to API -->
+  <line class="line both" x1="290" y1="258" x2="360" y2="258"/>
+  <text class="label" x="294" y="236">REST</text>
+  <text class="label" x="294" y="250">+ SSE</text>
+
+  <!-- API to Postgres / Redis -->
+  <line class="line both" x1="460" y1="550" x2="460" y2="610"/>
+  <line class="line both" x1="680" y1="550" x2="680" y2="610"/>
+
+  <!-- API to OpenSandbox server -->
+  <line class="line" x1="780" y1="210" x2="890" y2="210"/>
+  <text class="label" x="786" y="188">lifecycle</text>
+  <text class="label" x="786" y="202">by chatId</text>
+
+  <!-- OpenSandbox server runs the container -->
+  <line class="line" x1="1090" y1="250" x2="1090" y2="310"/>
+  <text class="label" x="1100" y="284">creates, kills</text>
+
+  <!-- API to bridge -->
+  <line class="line both" x1="780" y1="398" x2="908" y2="398"/>
+  <text class="label" x="786" y="440">WebSocket,</text>
+  <text class="label" x="786" y="454">files, commands</text>
+  <text class="label" x="786" y="468">(execd proxy)</text>
+
+  <!-- Agent CLI to providers -->
+  <polyline class="line" points="1272,458 1302,458 1302,70 1290,70"/>
+  <text class="label" x="1310" y="270" transform="rotate(90 1310 270)">model calls</text>
+
+  <!-- Preview iframe to dev server -->
+  <polyline class="line" points="160,388 160,770 1302,770 1302,518 1272,518"/>
+  <text class="label" x="330" y="762">Preview iframe loads the dev server directly (port published on 127.0.0.1, so hot reload works)</text>
+</svg>
