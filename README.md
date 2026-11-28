@@ -19,10 +19,10 @@ Open http://localhost:5173.
 
 `pnpm start` runs three steps:
 1. starts Postgres, Redis and the OpenSandbox server (`docker compose up -d --wait`);
-2. builds the sandbox image (`pnpm sandbox:image`);
+2. gets the sandbox image `drahmedjava/agent-workspace-sandbox:3`: it uses a local copy, otherwise pulls it from Docker Hub, otherwise builds it;
 3. runs the API on :3000 and the web app on :5173 (`pnpm dev`).
 
-The first image build downloads the agent CLIs and takes about 6 minutes; later starts take seconds. After that, `pnpm dev` alone is enough.
+Pulling the image (about 430 MB compressed) is the slow part of a first start. The published image is x86-64; on another architecture, such as an ARM Mac, the pull fails and the image is built locally instead, which takes about 6 minutes. After the first start, `pnpm dev` alone is enough.
 
 Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from outside this machine. Keys stay in `.env` (git-ignored) and are never baked into an image.
 
@@ -30,6 +30,8 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 |---|---|
 | `pnpm start` | Everything, as above |
 | `pnpm dev` | API + web (infra and image already up) |
+| `pnpm sandbox:image` | Builds the sandbox image locally |
+| `pnpm sandbox:push` | Builds it and pushes it to Docker Hub (`docker login` first). Bump the tag in `scripts/sandbox-image.sh` and `apps/api/src/config.ts` when the image changes. |
 | `pnpm test` | 22 integration tests (needs the infra; no model calls) |
 | `pnpm measure` | Real turns through the running app → [docs/NUMBERS.md](docs/NUMBERS.md) (costs a few cents) |
 | `pnpm clean:volumes` | Removes Docker volumes left by deleted chats |

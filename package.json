@@ -6,11 +6,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "docker compose up -d --wait && pnpm sandbox:image && pnpm dev",
+    "start": "docker compose up -d --wait && sh scripts/sandbox-image.sh ensure && pnpm dev",
     "dev": "concurrently -n api,web -c blue,magenta \"pnpm --filter api dev\" \"pnpm --filter web dev\"",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "sandbox:image": "sh scripts/build-sandbox-image.sh",
+    "sandbox:image": "sh scripts/sandbox-image.sh build",
+    "sandbox:push": "sh scripts/sandbox-image.sh push",
     "clean:volumes": "sh scripts/clean-volumes.sh",
     "measure": "node scripts/measure.mts"
   },

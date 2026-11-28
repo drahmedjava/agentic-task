@@ -1,6 +1,7 @@
 # Runtime image for every chat sandbox.
 # Contains tools only: no API keys, no app code. Keys are passed per sandbox at runtime.
-# Build with `pnpm sandbox:image` (it supplies the *-bridge build contexts).
+# Build with `pnpm sandbox:image`, publish with `pnpm sandbox:push` (scripts/sandbox-image.sh
+# supplies the *-bridge build contexts).
 FROM node:24.22.3-bookworm-slim
 
 # Python 3 (with pip and venv: Debian blocks system-wide pip installs) so agents can

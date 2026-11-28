@@ -7,8 +7,9 @@ const schema = z.object({
   REDIS_URL: z.string().url(),
   OPENSANDBOX_DOMAIN: z.string().min(1),
   OPENSANDBOX_API_KEY: z.string().min(1),
-  // Built by `pnpm sandbox:image`; bump both together. Override only to test another image.
-  SANDBOX_IMAGE: z.string().default('agent-workspace-sandbox:3'),
+  // Built by `pnpm sandbox:image` and pushed by `pnpm sandbox:push` (scripts/sandbox-image.sh):
+  // bump the tag in both places together. Override only to use another image.
+  SANDBOX_IMAGE: z.string().default('drahmedjava/agent-workspace-sandbox:3'),
   ANTHROPIC_API_KEY: z.string().default(''),
   OPENROUTER_API_KEY: z.string().default(''),
   API_PORT: z.coerce.number().default(3000),
