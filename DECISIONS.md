@@ -10,6 +10,10 @@ Running log of trade-offs, kept to one page. Updated as the work goes on.
 - **Migrations run on API startup.** A clean machine needs no extra step. Fine for one API instance; with several replicas I would move it to a deploy step.
 - **Harness and model are fixed per chat once the first message is sent.** An agent session can't move between harnesses. Before the first message, the composer pickers can still change them.
 - **API key reaches the sandbox as a runtime env var (baseline only).** It is never baked into an image or committed. Keeping the key out of the sandbox entirely is the first stretch goal I plan to do.
+- **A chat's sandbox starts when the chat is opened**, not when it is created (empty chats cost nothing) and not on the first message (startup is hidden behind typing). Measured locally: ~0.5 s to ready.
+- **A sandbox that dies is replaced by a new, empty one** (Restart button, or the next message). Its workspace files are lost; restoring them from object storage is the "idle stop, seamless resume" stretch goal, which I did not pick.
+- **Each sandbox runs the agent as the unprivileged `node` user** with 2 CPUs and 4 GiB. Claude Code refuses to skip permission prompts as root, and it shouldn't run as root anyway.
+- **OpenSandbox endpoints go through execd's port proxy on 127.0.0.1.** No container port is published on a public interface.
 - **Open chat is kept in the URL hash.** A reload reopens it without a router dependency.
 
 ## What I cut

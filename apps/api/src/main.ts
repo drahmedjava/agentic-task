@@ -7,7 +7,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
-  await app.listen(config.API_PORT);
+  // Loopback only: there is no login, so nothing outside this machine may reach the API.
+  await app.listen(config.API_PORT, '127.0.0.1');
 }
 
 void bootstrap();

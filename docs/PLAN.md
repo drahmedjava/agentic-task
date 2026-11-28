@@ -139,7 +139,7 @@ Keys never enter the sandbox → More agents and models → Tokens and cost. Eac
 
 - Harness and model are chosen at chat creation and locked after the first message (a harness session can't move between agents; switching mid-project is a stretch goal).
 - Baseline passes the API key to the sandbox as a runtime env var (never in the image). Removing it is the "keys never enter the sandbox" stretch.
-- Sandbox is created lazily on the first message, not on chat creation (no cost for empty chats).
+- Sandbox starts when a chat is opened, not on chat creation (no cost for empty chats) and not on the first message (startup hidden behind typing).
 - Test runner: Vitest. PDF brief is git-ignored.
 - ORM: Drizzle (thin, typed, SQL-like).
 - OpenCode's first model uses the Anthropic key (commit 21). OpenRouter comes in commit 22 with OpenAI GPT, Google Gemini and DeepSeek (latest coding models, exact IDs checked against OpenRouter at that commit).

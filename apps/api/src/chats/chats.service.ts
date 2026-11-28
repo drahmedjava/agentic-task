@@ -2,10 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { asc, desc, eq } from 'drizzle-orm';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { chats, messages, sandboxes } from '../db/schema.js';
+import { SandboxService } from '../sandbox/sandbox.service.js';
 
 @Injectable()
 export class ChatsService {
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly sandboxes: SandboxService,
+  ) {}
 
   // Sidebar list: each chat with its sandbox status (null until first message).
   list() {
@@ -55,7 +59,9 @@ export class ChatsService {
   }
 
   async remove(id: string) {
-    // Messages and sandbox rows go with it (ON DELETE CASCADE).
+    await this.get(id);
+    await this.sandboxes.destroy(id);
+    // Messages and the sandbox row go with it (ON DELETE CASCADE).
     const deleted = await this.db.delete(chats).where(eq(chats.id, id)).returning({ id: chats.id });
     if (deleted.length === 0) throw new NotFoundException('Chat not found');
   }

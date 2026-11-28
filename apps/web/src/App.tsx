@@ -1,7 +1,9 @@
 import { ChatSidebar } from '@/components/chat-sidebar'
+import { SandboxBadge } from '@/components/sandbox-badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useChatId } from '@/hooks/use-chat-id'
 import { useChats } from '@/hooks/use-chats'
+import { useSandbox } from '@/hooks/use-sandbox'
 import { api } from '@/lib/api'
 
 // Three panes, as in the wireframe: chats | conversation | workspace (preview + files).
@@ -9,6 +11,8 @@ export default function App() {
   const [chatId, openChat] = useChatId()
   const chats = useChats()
   const active = chats.chats.find((c) => c.id === chatId)
+  // Status changes also refresh the sidebar, which shows each chat's sandbox state.
+  const sandbox = useSandbox(chatId, () => void chats.refresh())
 
   async function newChat() {
     // Defaults to the first agent/model; the composer pickers change it before the first message.
@@ -34,9 +38,16 @@ export default function App() {
       />
 
       <main className="flex min-w-0 flex-col">
-        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          {active ? active.title : 'Create a chat to start.'}
-        </div>
+        {active ? (
+          <header className="flex items-center justify-between gap-2 border-b px-4 py-2">
+            <h1 className="truncate text-sm font-medium">{active.title}</h1>
+            <SandboxBadge state={sandbox.state} onRestart={sandbox.restart} />
+          </header>
+        ) : (
+          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            Create a chat to start.
+          </div>
+        )}
       </main>
 
       <section className="flex min-w-0 flex-col border-l p-3">

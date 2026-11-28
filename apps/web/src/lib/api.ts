@@ -11,6 +11,8 @@ export type ChatSummary = {
   sandboxStatus: SandboxStatus | null
 }
 
+export type SandboxState = { status: SandboxStatus | null; error: string | null }
+
 export type Agent = { id: string; label: string; models: string[] }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -30,4 +32,6 @@ export const api = {
   renameChat: (id: string, title: string) =>
     request<ChatSummary>(`/chats/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
   deleteChat: (id: string) => request<void>(`/chats/${id}`, { method: 'DELETE' }),
+  sandbox: (id: string) => request<SandboxState>(`/chats/${id}/sandbox`),
+  startSandbox: (id: string) => request<SandboxState>(`/chats/${id}/sandbox`, { method: 'POST' }),
 }

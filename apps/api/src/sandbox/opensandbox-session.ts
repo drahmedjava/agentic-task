@@ -11,7 +11,7 @@ import type {
   Experimental_SandboxSession as SandboxSession,
   Experimental_SandboxSpawnOptions as SandboxSpawnOptions,
 } from '@ai-sdk/provider-utils';
-import { ConnectionConfig, Sandbox, type Execution } from '@alibaba-group/opensandbox';
+import { ConnectionConfig, Sandbox, SandboxManager, type Execution } from '@alibaba-group/opensandbox';
 import { config } from '../config.js';
 
 type SandboxRunResult = Awaited<ReturnType<SandboxSession['run']>>;
@@ -56,6 +56,20 @@ export async function createOpenSandbox(options: {
 export async function connectOpenSandbox(sandboxId: string): Promise<OpenSandboxSession> {
   const sandbox = await Sandbox.connect({ connectionConfig, sandboxId });
   return new OpenSandboxSession(sandbox);
+}
+
+const manager = SandboxManager.create({ connectionConfig });
+
+/** OpenSandbox lifecycle state ("Running", "Terminated", ...), or null if the sandbox is gone. */
+export async function getOpenSandboxState(sandboxId: string): Promise<string | null> {
+  const info = await nullIfMissing(() => manager.getSandboxInfo(sandboxId));
+  return info?.status.state ?? null;
+}
+
+/** Kills every sandbox whose metadata matches, e.g. all sandboxes of one chat. */
+export async function killOpenSandboxes(metadata: Record<string, string>): Promise<void> {
+  const { items } = await manager.listSandboxInfos({ metadata, pageSize: 100 });
+  await Promise.all(items.map((s) => manager.killSandbox(s.id).catch(ignoreMissing)));
 }
 
 /**
