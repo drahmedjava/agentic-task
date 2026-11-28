@@ -10,13 +10,19 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@ai-sdk/harness": "1.0.196",
+    "@ai-sdk/harness-claude-code": "1.0.200",
+    "@ai-sdk/provider-utils": "5.0.85",
+    "@alibaba-group/opensandbox": "1.2.1",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",
+    "ai": "7.0.184",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "ws": "8.23.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

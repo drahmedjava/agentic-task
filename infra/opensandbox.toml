@@ -25,8 +25,10 @@ path = "/data/opensandbox.db"
 
 [docker]
 network_mode = "bridge"
-# Sandbox ports are published on the host; host.docker.internal points back to it.
-host_ip = "host.docker.internal"
+# The API runs on the host, so sandbox endpoints are advertised as 127.0.0.1:<port>,
+# and published on loopback only: nothing outside this machine can reach a sandbox.
+host_ip = "127.0.0.1"
+publish_host = "127.0.0.1"
 port_range_min = 40000
 port_range_max = 60000
 drop_capabilities = ["AUDIT_WRITE", "MKNOD", "NET_ADMIN", "NET_RAW", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_TIME", "SYS_TTY_CONFIG"]
