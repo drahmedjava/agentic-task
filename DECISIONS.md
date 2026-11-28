@@ -1,0 +1,24 @@
+# Decisions
+
+Running log of trade-offs, kept to one page. Updated as the work goes on.
+
+## Trade-offs
+
+- **ESM backend.** The AI SDK and harness packages ship ESM only, so the NestJS API is built as ESM (`"type": "module"`, `nodenext`). It costs `.js` suffixes in imports; it avoids a CJS/ESM interop layer.
+- **TypeScript 6.0.3 everywhere.** TypeScript 7 is out, but the Nest CLI depends on `~6.0`. One version across the repo keeps builds predictable.
+- **Drizzle for Postgres.** Thin and SQL-shaped, little to explain. Messages are stored as AI SDK `UIMessage` parts in `jsonb`, so what is saved is exactly what the UI renders.
+- **Migrations run on API startup.** A clean machine needs no extra step. Fine for one API instance; with several replicas I would move it to a deploy step.
+- **Harness and model are fixed per chat once the first message is sent.** An agent session can't move between harnesses. Before the first message, the composer pickers can still change them.
+- **API key reaches the sandbox as a runtime env var (baseline only).** It is never baked into an image or committed. Keeping the key out of the sandbox entirely is the first stretch goal I plan to do.
+- **Open chat is kept in the URL hash.** A reload reopens it without a router dependency.
+
+## What I cut
+
+- **User login.** Not in the brief; this is a single-user local tool. Every chat belongs to the one local user.
+  *Risk:* anyone who can reach the API could start sandboxes that run code. *Mitigation:* the API and sandbox ports bind to `127.0.0.1` only.
+  *With more time:* a `userId` on chats, with session auth or an OIDC reverse proxy in front.
+- **Broad unit tests.** Tests target what breaks quietly: persistence and the turn loop's edge cases (stop mid-tool-call, resume after refresh, pending question across reload, dead sandbox, backend restart mid-turn). They run against the real Postgres and Redis with a fake harness: no model calls, fast and free. One real end-to-end run lives in `pnpm measure`. The UI is checked by hand against the must-have checklist in `docs/PLAN.md`. No component tests, no tests for thin controllers.
+
+## With another week
+
+_To be filled in at the end._

@@ -86,6 +86,7 @@ Each line below is one commit. ★ = you test it before I continue.
 8. `feat(sandbox): sandbox runtime image (node 24, agent CLIs, no secrets)`
 9. `feat(sandbox): OpenSandbox implementation of the harness sandbox interface`
 10. `feat(sandbox): one sandbox per chat, status persisted and shown (starting/ready/error), reattach after restart` ★
+    Also binds the API and the sandbox ports (OpenSandbox `publish_host`) to `127.0.0.1`, since there is no login (see DECISIONS.md).
 
 ### Phase 2 — Claude Code, one model (claude-sonnet-5-5)
 11. `feat(agent): turn loop with Claude Code harness, streams UI messages, persists them`
