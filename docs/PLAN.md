@@ -106,6 +106,7 @@ Each line below is one commit. ★ = you test it before I continue.
 21. `feat(agent): OpenCode harness with one model` — expected diff: new adapter registration + image deps
 22. `feat(agent): OpenCode models via OpenRouter` — expected diff: provider config + key + model list
 23. `fix: edge cases (sandbox dies, backend restart mid-turn, refresh during question, stop mid-tool)` ★
+    Includes restarting the dev server in a new sandbox: the agent keeps a start script (`start-server.sh`) in the workspace; after every sandbox create, `ChatStorage.restore()` runs it detached as `node` (idempotent: skipped if :8080 is in use; with a timeout; never blocks "ready"). A "Start dev server" button in the Preview tab runs the same script after a crash.
 
 ### Phase 5 — proof and docs
 24. `test: integration tests for chats, turn loop, stop and resume`
