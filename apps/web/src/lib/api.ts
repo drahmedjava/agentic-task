@@ -18,7 +18,7 @@ export type SandboxState = { status: SandboxStatus | null; error: string | null 
 
 export type WorkspaceEntry = { path: string; type: 'file' | 'directory' }
 
-export type FileContent = { size: number; content: string | null; reason: 'binary' | 'too-large' | null }
+export type FileContent = { size: number; content: string | null; reason: 'binary' | 'too-large' | 'image' | null }
 
 export type Agent = { id: string; label: string; models: { id: string; label: string }[] }
 
@@ -45,6 +45,8 @@ export const api = {
   files: (id: string) => request<{ entries: WorkspaceEntry[]; truncated: boolean }>(`/chats/${id}/files`),
   fileContent: (id: string, path: string) =>
     request<FileContent>(`/chats/${id}/files/content?path=${encodeURIComponent(path)}`),
+  /** For an <img>: the browser loads the bytes itself. */
+  fileRawUrl: (id: string, path: string) => `/api/chats/${id}/files/raw?path=${encodeURIComponent(path)}`,
   startPreview: (id: string) =>
     request<{ result: 'started' | 'already-running' | 'no-script' }>(`/chats/${id}/preview/start`, { method: 'POST' }),
   preview: (id: string) => request<{ url: string; running: boolean }>(`/chats/${id}/preview`),

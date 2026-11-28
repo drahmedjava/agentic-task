@@ -26,16 +26,25 @@ export async function withAttachmentsInSandbox(sandbox: SandboxSession, message:
   return { ...message, parts };
 }
 
-/** attachments/<name>, or <name>-1, -2... if a file of that name was attached before. */
-async function freePath(sandbox: SandboxSession, filename: string) {
+/**
+ * attachments/<timestamp>_<name>, e.g. 2026-11-28_14-03-05_report.pdf (UTC), so files sort
+ * by when they were attached; <name>-1, -2... if one of that name landed in the same second.
+ */
+async function freePath(sandbox: SandboxSession, filename: string, now = new Date()) {
   // Keep the name readable, drop anything that could leave the folder or confuse a shell.
-  const safe = posix.basename(filename).replace(/[^\w.-]+/g, '_').replace(/^\.+/, '') || 'file';
+  const name = posix.basename(filename).replace(/[^\w.-]+/g, '_').replace(/^\.+/, '') || 'file';
+  const safe = `${timestamp(now)}_${name}`;
   const ext = posix.extname(safe);
   const stem = safe.slice(0, safe.length - ext.length);
   for (let n = 0; ; n++) {
     const path = posix.join(ATTACHMENTS_DIR, n ? `${stem}-${n}${ext}` : safe);
     if (!(await sandbox.stat({ path }))) return path;
   }
+}
+
+/** 2026-11-28T14:03:05.123Z -> 2026-11-28_14-03-05: no colons, which some tools and filesystems reject. */
+function timestamp(date: Date) {
+  return date.toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-');
 }
 
 /** The browser sends attachments as base64 data URLs. */

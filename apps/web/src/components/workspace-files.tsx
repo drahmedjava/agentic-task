@@ -78,45 +78,77 @@ export function WorkspaceFiles({ chatId, ready, refreshKey }: Props) {
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(160px,2fr)_5fr] gap-2">
       <div className="flex min-h-0 flex-col gap-1">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>/workspace</span>
-          <Button variant="ghost" size="icon-sm" aria-label="Refresh files" onClick={() => setReload((n) => n + 1)}>
-            <RefreshCw />
-          </Button>
+        <div className="flex min-h-0 flex-1 flex-col rounded-lg border bg-background">
+          <div className="flex justify-end border-b p-1">
+            <Button variant="ghost" size="icon-sm" aria-label="Refresh files" onClick={() => setReload((n) => n + 1)}>
+              <RefreshCw />
+            </Button>
+          </div>
+          {entries.length ? (
+            <FileTree
+              className="min-h-0 flex-1 overflow-auto rounded-none border-0"
+              selectedPath={selected ?? undefined}
+              onSelect={onSelect}
+              expanded={expanded}
+              onExpandedChange={setExpanded}
+            >
+              <TreeNodes nodes={tree} />
+            </FileTree>
+          ) : (
+            <Empty>No files yet.</Empty>
+          )}
         </div>
-        {entries.length ? (
-          <FileTree
-            className="min-h-0 flex-1 overflow-auto"
-            selectedPath={selected ?? undefined}
-            onSelect={onSelect}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
-          >
-            <TreeNodes nodes={tree} />
-          </FileTree>
-        ) : (
-          <Empty>No files yet.</Empty>
-        )}
         {truncated && <p className="text-xs text-muted-foreground">Too many files; the list is cut short.</p>}
       </div>
 
-      <div className="min-h-0 min-w-0 overflow-auto">
-        <FileViewer path={selected} file={file} />
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <FileViewer
+          path={selected}
+          file={file}
+          // The version makes the <img> load again when the agent may have redrawn it.
+          imageUrl={selected ? `${api.fileRawUrl(chatId, selected)}&v=${refreshKey}-${reload}` : null}
+        />
       </div>
     </div>
   )
 }
 
-function FileViewer({ path, file }: { path: string | null; file: FileContent | null }) {
-  if (!path) return <Empty>Select a file to view it.</Empty>
+type ViewerProps = { path: string | null; file: FileContent | null; imageUrl: string | null }
+
+function FileViewer({ path, file, imageUrl }: ViewerProps) {
+  if (!path)
+    return (
+      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Select a file to view it.</div>
+    )
   if (!file) return <Empty>Loading…</Empty>
+  if (file.reason === 'image' && imageUrl) return <ImageViewer key={imageUrl} path={path} url={imageUrl} size={file.size} />
   if (file.reason === 'binary') return <Empty>Binary file ({formatSize(file.size)}), not shown.</Empty>
   if (file.reason === 'too-large') return <Empty>Too large to show ({formatSize(file.size)}).</Empty>
   if (file.content === null) return <Empty>Could not read this file.</Empty>
   return (
-    <CodeBlock code={file.content.replace(/\n$/, '')} language={languageOf(path)} showLineNumbers>
+    // Fill the column: the scrolling body grows, and the code's background reaches the bottom.
+    <CodeBlock
+      code={file.content.replace(/\n$/, '')}
+      language={languageOf(path)}
+      showLineNumbers
+      className="flex min-h-0 flex-1 flex-col [&>div:last-child]:min-h-0 [&>div:last-child]:flex-1 [&_pre]:min-h-full"
+    >
       <div className="border-b px-3 py-1.5 font-mono text-xs text-muted-foreground">{path}</div>
     </CodeBlock>
+  )
+}
+
+function ImageViewer({ path, url, size }: { path: string; url: string; size: number }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <Empty>Could not show this image ({formatSize(size)}).</Empty>
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border bg-background">
+      <div className="border-b px-3 py-1.5 font-mono text-xs text-muted-foreground">{path}</div>
+      {/* A checkerboard behind the image, so transparent parts read as transparent. */}
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-4">
+        <img src={url} alt={path} className="max-h-full max-w-full object-contain" onError={() => setFailed(true)} />
+      </div>
+    </div>
   )
 }
 
