@@ -12,3 +12,7 @@ docker build \
   --build-context claude-code-bridge="$(bridge_dir claude-code)" \
   --build-context opencode-bridge="$(bridge_dir opencode)" \
   -t agent-workspace-sandbox:2 docker/sandbox
+
+# OpenSandbox injects its execd helper into every sandbox; pull it now so the
+# first chat doesn't wait for the download.
+docker pull -q opensandbox/execd:release-1.2.1

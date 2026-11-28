@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "start": "docker compose up -d --wait && pnpm sandbox:image && pnpm dev",
     "dev": "concurrently -n api,web -c blue,magenta \"pnpm --filter api dev\" \"pnpm --filter web dev\"",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
