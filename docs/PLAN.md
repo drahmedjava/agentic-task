@@ -121,6 +121,7 @@ Each goal is a small commit series, measured and documented, with a ★ at its e
 #### 🔐 Keys never enter the sandbox
 Target from the brief: `env` or `cat` on any file in the sandbox shows no real key; outbound traffic denied by default.
 How: the harness already supports credential brokering. If the sandbox session implements `addRequestTransformations`, the harness puts only a placeholder key (`aisdkhc_…`) in the sandbox and hands over rules (host + placeholder header → real header). OpenSandbox 1.2.1 has the matching parts: a **Credential Vault** in its egress sidecar (outside the sandbox container, with a TLS-intercepting proxy) and **network policies** (`defaultAction: deny` + allow rules).
+
 27. `feat(sandbox): outbound traffic denied by default, with an allowlist` — `networkPolicy` at create: model APIs, npm, PyPI (and GitHub for git), set in one place; the credential proxy is switched on. Check: `curl example.com` fails, `pnpm install` and `pip install` work.
 28. `feat(sandbox): credentials brokered outside the sandbox (Credential Vault)` — `OpenSandboxSession.addRequestTransformations` turns the harness's rules into vault credentials and bindings; Claude Code and OpenCode (Anthropic) get placeholders only. Check: a turn still works; `env` and a grep of the whole filesystem find no key.
 29. `feat(agent): the OpenRouter key is brokered too` — OpenCode gets a placeholder in its config, and we add our own vault binding for `openrouter.ai` (the adapter has none).
@@ -129,14 +130,16 @@ Risk: the sandbox must trust the proxy's CA (e.g. `NODE_EXTRA_CA_CERTS`); if Ope
 
 #### 🔀 More agents and models
 Target: three or more harnesses with several models each; switch harness mid-project without losing the workspace files.
+
 31. `feat(agent): Pi harness, with Claude models` — `@ai-sdk/harness-pi`. Pi runs its agent loop in the API process and uses the sandbox only for files and shell, so its key never enters the sandbox by design and there is no bridge to pre-install. Models: Sonnet 5.5, Opus 5.5, Haiku 5.5.
 32. `feat(agent): more models per harness` — OpenCode: add Opus 5.5 and Haiku 5.5 next to the OpenRouter models; Pi: OpenRouter models via its custom-provider setting, if that works (verified with one cheap turn; otherwise documented as not supported).
 33. `feat(chat): switch agent or model mid-project, files kept` ★ — the pickers stay enabled after the first message. A switch starts a new agent session in the same sandbox (same volumes, so all files stay) and gives the new agent a short transcript of the conversation so far. The chat shows a divider ("Switched to OpenCode · DeepSeek V4.1 Flash"). DECISIONS updated (this replaces "fixed after the first message").
 
 #### 💸 Tokens and cost
 Target: per message, input / cache read / cache write / output tokens behind one icon with a breakdown on hover; the price computed from our own per-model table; a running total for the chat; the number matches Anthropic's price list.
-34. `feat(agent): token usage saved on every answer, per model` — usage (already on the stream) stored with the message (new `metadata` column), per model where the harness reports which model made each call (Claude Code can use more than one). Price table moves to `apps/api/src/agents/prices.ts`, shared with `pnpm measure`.
-35. `feat(web): usage per answer on hover, running total per chat` — one icon under each answer with the breakdown table (model · in · cache read/write · out · $), and the chat's total in the header. Built on AI Elements where it fits.
+
+34. `feat(agent): token usage saved on every answer, per model` — usage stored with the message (new `metadata` column), **one entry per model** that worked on the reply (Claude Code can call a second, smaller model inside one reply; the wireframe shows sonnet-5-5 and haiku-5-5 rows), plus the context used by the last call. Price table, with each model's context window, moves to `apps/api/src/agents/prices.ts`, shared with `pnpm measure`.
+35. `feat(web): usage per answer on hover, running total per chat` — follows the brief's wireframe: under each answer, `◎ 48.2k tokens · $0.084`; hovering opens **"Usage for this reply"**: a table MODEL · IN · CACHE R/W · OUT · $ with one row per model and compact numbers (`3.1k`, `38k / 4.2k`, `0.079`), then **"Context used 41k / 200k"** with a progress bar. The chat's running total sits in the header. Built on AI Elements where it fits.
 36. `test: costs match the price list` ★ — tests with known token counts against Anthropic's published prices (and OpenRouter's), including cache reads/writes; one real turn cross-checked in NUMBERS.md. Docs updated.
 
 Not planned: Codex (documented for OpenAI keys only; there's no OpenAI key here), fast first reply, idle stop, "worked for", ops view, cloud-ready.
