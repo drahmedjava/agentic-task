@@ -58,7 +58,12 @@ function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd }: ChatViewP
     // Answering the agent's question sends the answered message back; the turn continues.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     onFinish: onTurnEnd,
+    // A failed turn is saved by the server with its cut-off tool calls marked; show that.
+    onError: () => void api.messages(chatId).then(setMessagesRef.current),
   })
+  // setMessages comes from useChat itself, so its onError reaches it through a ref.
+  const setMessagesRef = useRef<(messages: UIMessage[]) => void>(() => {})
+  setMessagesRef.current = setMessages
   const [text, setText] = useState('')
   const [attachError, setAttachError] = useState<string | null>(null)
   const busy = status === 'submitted' || status === 'streaming'

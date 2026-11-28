@@ -84,7 +84,9 @@ export class TurnsService implements OnModuleInit {
       // Not every error ends the turn (e.g. a tool the harness doesn't declare still runs).
       const onError = (error: unknown) => {
         this.logger.error(`Error in a turn of chat ${chatId}: ${error instanceof Error ? error.stack : error}`);
-        return getHarnessErrorMessage(error);
+        const message = getHarnessErrorMessage(error);
+        // The harness masks unknown errors as a generic one; most often the sandbox stopped.
+        return message === GENERIC_ERROR ? UNEXPECTED_STOP : message;
       };
 
       return createUIMessageStream({
@@ -114,7 +116,8 @@ export class TurnsService implements OnModuleInit {
         onStepEnd: ({ responseMessage }) => save(responseMessage),
         onEnd: async ({ responseMessage, isAborted }) => {
           try {
-            const answer = isAborted ? markUnfinishedTools(responseMessage, 'Stopped by the user') : responseMessage;
+            // Normally every tool call has its result by now; one that doesn't was cut off.
+            const answer = markUnfinishedTools(responseMessage, isAborted ? 'Stopped by the user' : 'Interrupted');
             await save(answer);
             if (session) await this.agentSessions.park(chatId, session);
             await this.streams.end(chatId);
@@ -150,10 +153,18 @@ export class TurnsService implements OnModuleInit {
   }
 }
 
-/** Tool calls cut off (by Stop, or a restart) would otherwise show as running forever. */
+const GENERIC_ERROR = getHarnessErrorMessage(new Error());
+const UNEXPECTED_STOP = 'The agent stopped unexpectedly (for example, its sandbox stopped). Send your message again to continue.';
+
+/**
+ * Tool calls cut off (by Stop, a dead sandbox, a restart) would otherwise show as running
+ * forever. A question waiting for its answer is not cut off: that is how a turn pauses.
+ */
 function markUnfinishedTools(message: UIMessage, reason: string): UIMessage {
   const parts = message.parts.map((part) =>
-    isToolUIPart(part) && (part.state === 'input-streaming' || part.state === 'input-available')
+    isToolUIPart(part) &&
+    part.type !== 'tool-askUserQuestions' &&
+    (part.state === 'input-streaming' || part.state === 'input-available')
       ? ({ ...part, input: part.input ?? {}, state: 'output-error', errorText: reason } as UIMessage['parts'][number])
       : part,
   );
