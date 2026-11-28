@@ -10,7 +10,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "sandbox:image": "sh scripts/build-sandbox-image.sh",
-    "clean:volumes": "sh scripts/clean-volumes.sh"
+    "clean:volumes": "sh scripts/clean-volumes.sh",
+    "measure": "node scripts/measure.mts"
   },
   "devDependencies": {
     "concurrently": "10.0.7",

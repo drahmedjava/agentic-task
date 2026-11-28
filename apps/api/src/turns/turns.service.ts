@@ -108,7 +108,15 @@ export class TurnsService implements OnModuleInit {
               messages: await convertToModelMessages([await withAttachmentsInSandbox(sandbox, message)]),
               abortSignal: abort.signal,
             });
-            writer.merge(toUIMessageStream({ stream: result.stream, onError }));
+            writer.merge(
+              toUIMessageStream({
+                stream: result.stream,
+                onError,
+                // The turn's token usage, for cost (read by `pnpm measure`).
+                messageMetadata: ({ part }) =>
+                  part.type === 'finish' ? { model: chat.model, usage: part.totalUsage } : undefined,
+              }),
+            );
           } catch (error) {
             if (!abort.signal.aborted) throw error; // stopped before the agent started: not an error
           }
