@@ -14,6 +14,7 @@ import { getAgent } from '../agents/agents.js';
 import { ChatsService } from '../chats/chats.service.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 import { AgentSessions } from './agent-sessions.js';
+import { withAttachmentsInSandbox } from './attachments.js';
 import { ResumableStreams } from './resumable-streams.js';
 
 const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
@@ -78,7 +79,7 @@ export class TurnsService {
             // the harness takes the trailing tool result and continues the paused turn).
             const result = await agent.stream({
               session,
-              messages: await convertToModelMessages([message]),
+              messages: await convertToModelMessages([await withAttachmentsInSandbox(sandbox, message)]),
               abortSignal: abort.signal,
             });
             writer.merge(toUIMessageStream({ stream: result.stream, onError }));

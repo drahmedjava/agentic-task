@@ -11,6 +11,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from '@/components/ai-elements/prompt-input'
+import { AddAttachmentButton, ComposerAttachments, MAX_FILE_SIZE, MAX_FILES, MessageAttachments } from '@/components/message-attachments'
 import { MessagePart } from '@/components/message-parts'
 import { api } from '@/lib/api'
 
@@ -49,6 +50,7 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
     onFinish: onTurnEnd,
   })
   const [text, setText] = useState('')
+  const [attachError, setAttachError] = useState<string | null>(null)
   const busy = status === 'submitted' || status === 'streaming'
   // The paused turn must be continued by answering; a new message can't start another one.
   const questionPending = !busy && !!messages.at(-1)?.parts.some(
@@ -77,6 +79,7 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
           {messages.map((message, i) => (
             <Message key={message.id} from={message.role}>
               <MessageContent>
+                <MessageAttachments message={message} />
                 {message.parts.map((part, j) => (
                   <MessagePart
                     key={j}
@@ -99,12 +102,18 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
 
       <div className="p-3">
         <PromptInput
-          onSubmit={({ text }) => {
+          multiple
+          maxFiles={MAX_FILES}
+          maxFileSize={MAX_FILE_SIZE}
+          onError={(e) => setAttachError(e.message)}
+          onSubmit={({ text, files }) => {
             if (!text.trim() || busy || questionPending) return
-            void sendMessage({ text })
+            void sendMessage({ text, files })
             setText('')
+            setAttachError(null)
           }}
         >
+          <ComposerAttachments />
           <PromptInputBody>
             <PromptInputTextarea
               value={text}
@@ -114,7 +123,10 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
             />
           </PromptInputBody>
           <PromptInputFooter>
-            <PromptInputTools />
+            <PromptInputTools>
+              <AddAttachmentButton disabled={questionPending} />
+              {attachError && <span className="text-xs text-destructive">{attachError}</span>}
+            </PromptInputTools>
             {/* Stop asks the server to end the turn; the stream then finishes on its own,
                 with the partial answer kept. (useChat's stop() would only disconnect.) */}
             <PromptInputSubmit status={status} onStop={() => void api.stopTurn(chatId)} disabled={questionPending || (!text.trim() && !busy)} />

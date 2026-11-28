@@ -54,5 +54,5 @@ export function MessagePart({ part, streaming, onAnswer }: Props) {
     )
   }
 
-  return null // step markers, sources, data parts: nothing to show
+  return null // files are shown above the message; step markers, sources, data parts: nothing to show
 }
