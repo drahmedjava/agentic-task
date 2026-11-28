@@ -1,16 +1,41 @@
+import { ChatSidebar } from '@/components/chat-sidebar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useChatId } from '@/hooks/use-chat-id'
+import { useChats } from '@/hooks/use-chats'
+import { api } from '@/lib/api'
 
 // Three panes, as in the wireframe: chats | conversation | workspace (preview + files).
 export default function App() {
+  const [chatId, openChat] = useChatId()
+  const chats = useChats()
+  const active = chats.chats.find((c) => c.id === chatId)
+
+  async function newChat() {
+    // Defaults to the first agent/model; the composer pickers change it before the first message.
+    const [agent] = await api.agents()
+    const chat = await chats.create(agent.id, agent.models[0])
+    openChat(chat.id)
+  }
+
+  async function deleteChat(id: string) {
+    await chats.remove(id)
+    if (id === chatId) openChat(null)
+  }
+
   return (
     <div className="grid h-screen grid-cols-[260px_minmax(0,1fr)_minmax(0,1fr)] bg-background text-foreground">
-      <aside className="border-r bg-sidebar p-3">
-        <p className="text-sm text-muted-foreground">Chats</p>
-      </aside>
+      <ChatSidebar
+        chats={chats.chats}
+        activeId={chatId}
+        onNew={newChat}
+        onOpen={openChat}
+        onRename={chats.rename}
+        onDelete={deleteChat}
+      />
 
       <main className="flex min-w-0 flex-col">
         <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          Create a chat to start.
+          {active ? active.title : 'Create a chat to start.'}
         </div>
       </main>
 

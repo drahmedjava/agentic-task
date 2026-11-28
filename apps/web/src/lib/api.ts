@@ -1,0 +1,33 @@
+// Thin typed wrappers around the NestJS REST API (proxied by Vite at /api).
+
+export type SandboxStatus = 'starting' | 'ready' | 'error' | 'stopped'
+
+export type ChatSummary = {
+  id: string
+  title: string
+  harness: string
+  model: string
+  updatedAt: string
+  sandboxStatus: SandboxStatus | null
+}
+
+export type Agent = { id: string; label: string; models: string[] }
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers: { 'content-type': 'application/json', ...init?.headers },
+  })
+  if (!res.ok) throw new Error(`${init?.method ?? 'GET'} ${path} failed: ${res.status}`)
+  return res.status === 204 ? (undefined as T) : res.json()
+}
+
+export const api = {
+  agents: () => request<Agent[]>('/agents'),
+  listChats: () => request<ChatSummary[]>('/chats'),
+  createChat: (body: { harness: string; model: string }) =>
+    request<ChatSummary>('/chats', { method: 'POST', body: JSON.stringify(body) }),
+  renameChat: (id: string, title: string) =>
+    request<ChatSummary>(`/chats/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  deleteChat: (id: string) => request<void>(`/chats/${id}`, { method: 'DELETE' }),
+}
