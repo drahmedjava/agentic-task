@@ -5,12 +5,13 @@ import {
   convertToModelMessages,
   createIdGenerator,
   createUIMessageStream,
+  getToolName,
   isToolUIPart,
   toUIMessageStream,
   type UIMessage,
 } from 'ai';
 import type { HarnessId } from '../agents/catalog.js';
-import { getAgent } from '../agents/agents.js';
+import { Agents } from '../agents/agents.js';
 import { ChatsService } from '../chats/chats.service.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 import { AgentSessions } from './agent-sessions.js';
@@ -35,6 +36,7 @@ export class TurnsService implements OnModuleInit {
     private readonly sandboxes: SandboxService,
     private readonly agentSessions: AgentSessions,
     private readonly streams: ResumableStreams,
+    private readonly agents: Agents,
   ) {}
 
   /**
@@ -97,7 +99,7 @@ export class TurnsService implements OnModuleInit {
         execute: async ({ writer }) => {
           try {
             const sandbox = await this.sandboxes.ensure(chatId);
-            const agent = getAgent(chat.harness as HarnessId, chat.model);
+            const agent = this.agents.get(chat.harness as HarnessId, chat.model);
             session = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
             // The session holds the conversation; send only the new message (for an answer,
             // the harness takes the trailing tool result and continues the paused turn).
@@ -163,7 +165,7 @@ const UNEXPECTED_STOP = 'The agent stopped unexpectedly (for example, its sandbo
 function markUnfinishedTools(message: UIMessage, reason: string): UIMessage {
   const parts = message.parts.map((part) =>
     isToolUIPart(part) &&
-    part.type !== 'tool-askUserQuestions' &&
+    getToolName(part) !== 'askUserQuestions' &&
     (part.state === 'input-streaming' || part.state === 'input-available')
       ? ({ ...part, input: part.input ?? {}, state: 'output-error', errorText: reason } as UIMessage['parts'][number])
       : part,
