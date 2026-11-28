@@ -64,7 +64,15 @@ export function WorkspaceFiles({ chatId, ready, refreshKey }: Props) {
   }
 
   if (!ready) return <Empty>Waiting for the sandbox…</Empty>
-  if (error) return <Empty>{error}</Empty>
+  if (error)
+    return (
+      <Empty>
+        {error}{' '}
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setReload((n) => n + 1)}>
+          Try again
+        </Button>
+      </Empty>
+    )
   if (!entries) return <Empty>Loading…</Empty>
 
   return (

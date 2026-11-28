@@ -1,7 +1,7 @@
 import { BadRequestException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { posix } from 'node:path';
 import { ChatsService } from '../chats/chats.service.js';
-import { WORKSPACE_DIR } from '../sandbox/opensandbox-session.js';
+import { PREVIEW_PORT, WORKSPACE_DIR } from '../sandbox/opensandbox-session.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 
 export type WorkspaceEntry = { path: string; type: 'file' | 'directory' };
@@ -11,8 +11,8 @@ const HIDDEN = ['node_modules', '.git', '.pnpm-store', '.next', 'dist', '.vite']
 const MAX_ENTRIES = 5000;
 const MAX_VIEW_BYTES = 512 * 1024;
 
-/** Read-only view of a chat's /workspace for the Files tab. Never starts a sandbox. */
-@Controller('chats/:id/files')
+/** The workspace panel: the Files tab and the Preview tab. Never starts a sandbox. */
+@Controller('chats/:id')
 export class WorkspaceController {
   constructor(
     private readonly chats: ChatsService,
@@ -20,7 +20,7 @@ export class WorkspaceController {
   ) {}
 
   /** Every file and folder under /workspace (paths relative to it), hidden folders pruned. */
-  @Get()
+  @Get('files')
   async list(@Param('id', ParseUUIDPipe) id: string): Promise<{ entries: WorkspaceEntry[]; truncated: boolean }> {
     const sandbox = await this.sandbox(id);
     const prune = HIDDEN.map((name) => `-name '${name}'`).join(' -o ');
@@ -37,7 +37,7 @@ export class WorkspaceController {
   }
 
   /** One file's text. Binary and very large files are described, not sent. */
-  @Get('content')
+  @Get('files/content')
   async read(@Param('id', ParseUUIDPipe) id: string, @Query('path') path: string | undefined) {
     const file = insideWorkspace(path);
     const sandbox = await this.sandbox(id);
@@ -50,6 +50,22 @@ export class WorkspaceController {
     // A NUL byte in the first 8 KB is how git and grep tell binary from text.
     if (bytes.subarray(0, 8192).includes(0)) return { size: stat.size, content: null, reason: 'binary' as const };
     return { size: stat.size, content: new TextDecoder().decode(bytes), reason: null };
+  }
+
+  /**
+   * Where the browser can load the app's dev server. OpenSandbox publishes the port at the
+   * root of its own loopback address, so absolute asset paths and HMR websockets just work.
+   * `running` is whether anything answers there yet.
+   */
+  @Get('preview')
+  async preview(@Param('id', ParseUUIDPipe) id: string) {
+    const sandbox = await this.sandbox(id);
+    const { url } = await sandbox.getPortEndpoint({ port: PREVIEW_PORT });
+    const running = await fetch(url, { signal: AbortSignal.timeout(2000) }).then(
+      (res) => (void res.body?.cancel(), true),
+      () => false,
+    );
+    return { url, running };
   }
 
   private async sandbox(chatId: string) {

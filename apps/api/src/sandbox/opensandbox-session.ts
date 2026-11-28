@@ -27,7 +27,8 @@ export const PREVIEW_PORT = 8080;
 /** Tells the agent about its environment; also used as the agent's instructions. */
 export const SANDBOX_DESCRIPTION = [
   `You are in a Linux sandbox (Debian, Node 24, pnpm, git). Work in ${WORKSPACE_DIR}.`,
-  `To show the user the app, run its dev server on port ${PREVIEW_PORT}, bound to 0.0.0.0, in the background.`,
+  `To show the user the app, run its dev server on port ${PREVIEW_PORT}, bound to 0.0.0.0.`,
+  'Start it detached (e.g. `nohup pnpm dev > /tmp/dev.log 2>&1 &`) so it keeps running after your turn.',
   'The user sees that port in a live preview next to this chat.',
 ].join('\n');
 

@@ -3,6 +3,7 @@ import { ChatSidebar } from '@/components/chat-sidebar'
 import { ChatView } from '@/components/chat-view'
 import { SandboxBadge } from '@/components/sandbox-badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { WorkspacePreview } from '@/components/workspace-preview'
 import { WorkspaceFiles } from '@/components/workspace-files'
 import { useChatId } from '@/hooks/use-chat-id'
 import { useChats } from '@/hooks/use-chats'
@@ -19,6 +20,7 @@ export default function App() {
   const sandbox = useSandbox(active?.id ?? null, () => void chats.refresh())
   // Bumped when a turn ends, so the Files tab reloads what the agent may have changed.
   const [turnsEnded, setTurnsEnded] = useState(0)
+  const ready = sandbox.state?.status === 'ready'
 
   async function newChat() {
     // Defaults to the first agent/model; the composer pickers change it before the first message.
@@ -78,11 +80,11 @@ export default function App() {
               <TabsTrigger value="preview">Preview</TabsTrigger>
               <TabsTrigger value="files">Files</TabsTrigger>
             </TabsList>
-            <TabsContent value="preview" className="text-sm text-muted-foreground">
-              Your app, live.
+            <TabsContent value="preview" forceMount className="flex min-h-0 flex-col data-[state=inactive]:hidden">
+              <WorkspacePreview key={active.id} chatId={active.id} ready={ready} refreshKey={turnsEnded} />
             </TabsContent>
-            <TabsContent value="files" className="flex min-h-0 flex-col">
-              <WorkspaceFiles key={active.id} chatId={active.id} ready={sandbox.state?.status === 'ready'} refreshKey={turnsEnded} />
+            <TabsContent value="files" forceMount className="flex min-h-0 flex-col data-[state=inactive]:hidden">
+              <WorkspaceFiles key={active.id} chatId={active.id} ready={ready} refreshKey={turnsEnded} />
             </TabsContent>
           </Tabs>
         </section>
