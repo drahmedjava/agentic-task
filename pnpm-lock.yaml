@@ -181,6 +181,9 @@ importers:
       '@ai-sdk/harness-claude-code':
         specifier: 1.0.200
         version: 1.0.200(zod@4.6.7)
+      '@ai-sdk/harness-opencode':
+        specifier: 1.0.199
+        version: 1.0.199(zod@4.6.7)
       '@ai-sdk/provider-utils':
         specifier: 5.0.85
         version: 5.0.85(zod@4.6.7)
@@ -350,6 +353,12 @@ packages:
 
   '@ai-sdk/harness-claude-code@1.0.200':
     resolution: {integrity: sha512-7q9K+rfqq+QK7Q6YsbZrfB7V78HBp6Prbh9bqvLnBBmjQE8eV6fusFkPkXiu5zGCIe2oR/X+J3r619cY/X2UUg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/harness-opencode@1.0.199':
+    resolution: {integrity: sha512-SoW4TBrUMyJxgAXgFfucTwR0i2A6eKf6Jtfgd4Rw3hATKxuEXupxGzS0tqODZJbqh5/sZWygxySMi3S2zL+tNg==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -5042,6 +5051,18 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
+  ws@8.21.0:
+    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   ws@8.23.0:
     resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
     engines: {node: '>=10.0.0'}
@@ -5110,6 +5131,26 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  '@ai-sdk/harness-opencode@1.0.199(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/harness': 1.0.196(ws@8.21.0)(zod@4.6.7)
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.85(zod@4.6.7)
+      ws: 8.21.0
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@ai-sdk/harness@1.0.196(ws@8.21.0)(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.85(zod@4.6.7)
+      ai: 7.0.184(zod@4.6.7)
+      zod: 4.6.7
+    optionalDependencies:
+      ws: 8.21.0
 
   '@ai-sdk/harness@1.0.196(ws@8.23.0)(zod@4.6.7)':
     dependencies:
@@ -9963,6 +10004,8 @@ snapshots:
       strip-ansi: 7.2.0
 
   wrappy@1.0.2: {}
+
+  ws@8.21.0: {}
 
   ws@8.23.0: {}
 

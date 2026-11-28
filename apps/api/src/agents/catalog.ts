@@ -10,6 +10,11 @@ export const CATALOG = {
       { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
     ],
   },
+  // OpenCode names models "<provider>/<model>"; the provider decides which key it uses.
+  opencode: {
+    label: 'OpenCode',
+    models: [{ id: 'anthropic/claude-sonnet-5-5', label: 'Sonnet 5.5 (Anthropic)' }],
+  },
 } as const satisfies Record<string, { label: string; models: readonly { id: string; label: string }[] }>;
 
 export type HarnessId = keyof typeof CATALOG;

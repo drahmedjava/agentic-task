@@ -1,5 +1,6 @@
 import { HarnessAgent } from '@ai-sdk/harness/agent';
 import { createClaudeCode } from '@ai-sdk/harness-claude-code';
+import { createOpenCode } from '@ai-sdk/harness-opencode';
 import { BRIDGE_PORT, SANDBOX_DESCRIPTION } from '../sandbox/opensandbox-session.js';
 import type { HarnessId } from './catalog.js';
 
@@ -9,6 +10,8 @@ const agents = new Map<string, HarnessAgent>();
 const harnesses = {
   // Credentials: the adapter forwards ANTHROPIC_API_KEY from the API's environment to its bridge.
   'claude-code': () => createClaudeCode({ port: BRIDGE_PORT }),
+  // Forwards the key of the model's provider (ANTHROPIC_API_KEY for "anthropic/...").
+  opencode: () => createOpenCode({ port: BRIDGE_PORT }),
 } satisfies Record<HarnessId, () => unknown>;
 
 export function getAgent(harness: HarnessId, model: string): HarnessAgent {

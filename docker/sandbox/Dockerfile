@@ -1,6 +1,6 @@
 # Runtime image for every chat sandbox.
 # Contains tools only: no API keys, no app code. Keys are passed per sandbox at runtime.
-# Build with `pnpm sandbox:image` (it supplies the claude-code-bridge build context).
+# Build with `pnpm sandbox:image` (it supplies the *-bridge build contexts).
 FROM node:24.22.3-bookworm-slim
 
 RUN apt-get update \
@@ -12,7 +12,8 @@ RUN npm install -g pnpm@12.4.1 && npm cache clean --force
 
 # Agents run as the unprivileged `node` user (uid 1000): Claude Code refuses to
 # skip permission prompts as root. /workspace is where chats build their apps.
-RUN mkdir -p /workspace /opt/claude-code-bridge && chown node:node /workspace /opt/claude-code-bridge
+RUN mkdir -p /workspace /opt/claude-code-bridge /opt/opencode-bridge \
+  && chown node:node /workspace /opt/claude-code-bridge /opt/opencode-bridge
 ENV HOME=/home/node
 
 # Pre-install the Claude Code harness bridge, which includes the `claude` CLI.
@@ -30,6 +31,17 @@ RUN cd /opt/claude-code-bridge \
   && ./node_modules/.bin/claude --version \
   && mkdir -p /home/node/.ai-sdk-harness/.harness-bootstrap \
   && ln -s /opt/claude-code-bridge /home/node/.ai-sdk-harness/.harness-bootstrap/claude-code
+USER root
+
+# Same for the OpenCode harness bridge, which includes the `opencode` CLI.
+COPY --from=opencode-bridge --chown=node:node package.json pnpm-workspace.yaml host-tool-mcp.mjs opencode-read-plugin.mjs /opt/opencode-bridge/
+COPY --from=opencode-bridge --chown=node:node pnpm-lockfile.yaml /opt/opencode-bridge/pnpm-lock.yaml
+COPY --from=opencode-bridge --chown=node:node index.mjs /opt/opencode-bridge/bridge.mjs
+USER node
+RUN cd /opt/opencode-bridge \
+  && pnpm install --frozen-lockfile --store-dir .pnpm-store \
+  && ./node_modules/.bin/opencode --version \
+  && ln -s /opt/opencode-bridge /home/node/.ai-sdk-harness/.harness-bootstrap/opencode
 USER root
 
 WORKDIR /workspace
