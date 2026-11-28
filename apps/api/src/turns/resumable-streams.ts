@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { generateId } from 'ai';
 import { eq, isNotNull } from 'drizzle-orm';
+import { createClient } from 'redis';
 import { createResumableStreamContext } from 'resumable-stream/redis';
+import { config } from '../config.js';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { chats } from '../db/schema.js';
 
@@ -11,11 +13,41 @@ import { chats } from '../db/schema.js';
  * stream while it is active.
  */
 @Injectable()
-export class ResumableStreams {
-  // Long-running server: nothing to keep alive (waitUntil null). Redis from REDIS_URL.
-  private readonly context = createResumableStreamContext({ waitUntil: null });
+export class ResumableStreams implements OnApplicationShutdown {
+  private readonly logger = new Logger(ResumableStreams.name);
+  private readonly publisher = this.redis('publisher');
+  private readonly subscriber = this.redis('subscriber');
+  // Long-running server: nothing to keep alive (waitUntil null).
+  private readonly context = createResumableStreamContext({
+    waitUntil: null,
+    publisher: this.publisher,
+    subscriber: this.subscriber,
+  });
 
   constructor(@InjectDb() private readonly db: Db) {}
+
+  /**
+   * Our own Redis clients rather than the library's: those have no error listener, so a
+   * Redis restart crashed the API. The client reconnects by itself; we only log the outage.
+   */
+  private redis(role: string) {
+    const client = createClient({ url: config.REDIS_URL });
+    let down = false;
+    client.on('error', (error) => {
+      if (!down) this.logger.warn(`Redis ${role} connection lost, reconnecting: ${error.message}`);
+      down = true;
+    });
+    client.on('ready', () => {
+      if (down) this.logger.log(`Redis ${role} reconnected`);
+      down = false;
+    });
+    client.connect().catch(() => {}); // the error listener reports it; commands queue until connected
+    return client;
+  }
+
+  async onApplicationShutdown() {
+    await Promise.allSettled([this.publisher.close(), this.subscriber.close()]);
+  }
 
   /**
    * Streams active when the API stopped have no producer any more; resuming one would hang.
