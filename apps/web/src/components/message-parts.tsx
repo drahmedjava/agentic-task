@@ -1,5 +1,7 @@
 import type { UIMessage } from 'ai'
 import { isToolUIPart } from 'ai'
+import { CircleStop } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { MessageResponse } from '@/components/ai-elements/message'
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
@@ -39,12 +41,13 @@ export function MessagePart({ part, streaming, onAnswer }: Props) {
   }
 
   if (isToolUIPart(part)) {
+    const badge = part.state === 'output-error' ? cutOffBadge(part.errorText) : undefined
     return (
       <Tool>
         {part.type === 'dynamic-tool' ? (
-          <ToolHeader type={part.type} state={part.state} toolName={part.toolName} />
+          <ToolHeader type={part.type} state={part.state} toolName={part.toolName} badge={badge} />
         ) : (
-          <ToolHeader type={part.type} state={part.state} />
+          <ToolHeader type={part.type} state={part.state} badge={badge} />
         )}
         <ToolContent>
           <ToolInput input={part.input} />
@@ -55,4 +58,19 @@ export function MessagePart({ part, streaming, onAnswer }: Props) {
   }
 
   return null // files are shown above the message; step markers, sources, data parts: nothing to show
+}
+
+/**
+ * A tool call the server cut off (Stop, a dead sandbox, a restart) isn't the tool failing:
+ * show a neutral badge instead of the red "Error". The texts come from the API's turn loop.
+ */
+function cutOffBadge(errorText: string | undefined) {
+  const label = errorText === 'Stopped by the user' ? 'Stopped' : errorText?.startsWith('Interrupted') ? 'Interrupted' : null
+  if (!label) return undefined
+  return (
+    <Badge className="gap-1.5 rounded-full text-xs" variant="secondary">
+      <CircleStop className="size-4 text-muted-foreground" />
+      {label}
+    </Badge>
+  )
 }

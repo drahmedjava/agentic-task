@@ -74,6 +74,7 @@ export function AgentQuestions({ input, output, onAnswer }: Props) {
                     key={o.id}
                     size="sm"
                     variant={answers[q.id]?.optionIds.includes(o.id) ? 'default' : 'outline'}
+                    aria-label={o.label}
                     title={o.description}
                     onClick={() => pick(q, o.id)}
                   >
