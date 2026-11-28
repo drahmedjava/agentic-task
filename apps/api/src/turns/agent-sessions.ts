@@ -18,7 +18,7 @@ export class AgentSessions {
   /** Resumes the chat's session, or starts one if there is none (or it can't be resumed). */
   async open(
     chatId: string,
-    agent: HarnessAgent,
+    agent: Pick<HarnessAgent, 'createSession'>,
     sandbox: OpenSandboxSession,
     abortSignal?: AbortSignal,
   ): Promise<HarnessAgentSession> {

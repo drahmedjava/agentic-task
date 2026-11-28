@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { HarnessAgent } from '@ai-sdk/harness/agent';
 import { createClaudeCode } from '@ai-sdk/harness-claude-code';
 import { createOpenCode } from '@ai-sdk/harness-opencode';
@@ -54,4 +55,12 @@ export function getAgent(harness: HarnessId, model: string): HarnessAgent {
     agents.set(key, agent);
   }
   return agent;
+}
+
+/** The agents as a provider, so tests can swap in a scripted fake (no model calls). */
+@Injectable()
+export class Agents {
+  get(harness: HarnessId, model: string): Pick<HarnessAgent, 'createSession' | 'stream'> {
+    return getAgent(harness, model);
+  }
 }
