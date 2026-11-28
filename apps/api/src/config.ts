@@ -7,6 +7,7 @@ const schema = z.object({
   REDIS_URL: z.string().url(),
   OPENSANDBOX_DOMAIN: z.string().min(1),
   OPENSANDBOX_API_KEY: z.string().min(1),
+  SANDBOX_IMAGE: z.string().default('agent-workspace-sandbox:1'),
   ANTHROPIC_API_KEY: z.string().default(''),
   OPENROUTER_API_KEY: z.string().default(''),
   API_PORT: z.coerce.number().default(3000),
