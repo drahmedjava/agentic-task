@@ -37,7 +37,11 @@ export class SandboxService {
     return promise;
   }
 
-  /** Current status, checked against OpenSandbox so a container that died shows as an error. */
+  /**
+   * Current status, checked against OpenSandbox. A ready sandbox whose container
+   * died is replaced automatically, once: if that attempt fails the status is
+   * "error", and "error" is never retried automatically (no restart loops).
+   */
   async state(chatId: string): Promise<SandboxState | null> {
     // A start in flight is "starting", even before it has written its first row update.
     if (this.pending.has(chatId)) return { status: 'starting', error: null };
@@ -51,10 +55,13 @@ export class SandboxService {
     }
     if (row.status !== 'ready') return toState(row);
 
-    const live = row.sandboxId ? await getOpenSandboxState(row.sandboxId).catch(() => null) : null;
-    if (live === 'Running') return toState(row);
-    this.sessions.delete(chatId);
-    return this.save(chatId, { status: 'error', error: 'The sandbox stopped unexpectedly. Send a message or restart it to get a new one.' });
+    const live = await liveness(row.sandboxId);
+    if (live === 'running') return toState(row);
+    // Can't tell whether the container is alive: report it, change nothing, check again next poll.
+    if (live === 'unreachable') return { status: 'error', error: UNREACHABLE };
+    this.logger.warn(`Sandbox ${row.sandboxId} of chat ${chatId} is gone; starting a new one`);
+    this.ensure(chatId).catch(() => {});
+    return { status: 'starting', error: null };
   }
 
   /** Kills the chat's sandbox (and any orphan from a crash mid-create). */
@@ -66,14 +73,16 @@ export class SandboxService {
   }
 
   private async connectOrCreate(chatId: string): Promise<OpenSandboxSession> {
-    const cached = this.sessions.get(chatId);
     const row = await this.row(chatId);
-    if (cached && row?.status === 'ready') return cached;
 
-    // Reattach to the container this chat already has (e.g. after a backend restart).
-    if (row?.sandboxId && (await getOpenSandboxState(row.sandboxId).catch(() => null)) === 'Running') {
+    // Reuse the chat's container if it is still running: from this process's cache,
+    // or by reattaching (e.g. after a backend restart). Never trust the cache alone.
+    const live = await liveness(row?.sandboxId ?? null);
+    if (live === 'unreachable') throw new Error(UNREACHABLE); // never replace a sandbox we can't see
+    if (live === 'running' && row?.sandboxId) {
       try {
-        const session = await connectOpenSandbox(row.sandboxId);
+        const cached = this.sessions.get(chatId);
+        const session = cached?.id === row.sandboxId ? cached : await connectOpenSandbox(row.sandboxId);
         this.sessions.set(chatId, session);
         await this.save(chatId, { status: 'ready', error: null });
         return session;
@@ -83,6 +92,7 @@ export class SandboxService {
     }
 
     // Otherwise start fresh. Kill leftovers first so a chat never owns two containers.
+    this.sessions.delete(chatId);
     await this.save(chatId, { status: 'starting', error: null, sandboxId: null });
     try {
       await killOpenSandboxes({ chatId });
@@ -93,7 +103,7 @@ export class SandboxService {
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       this.logger.error(`Sandbox for chat ${chatId} failed to start: ${message}`);
-      await this.save(chatId, { status: 'error', error: message });
+      await this.save(chatId, { status: 'error', error: `Could not start the sandbox: ${message}` });
       throw e;
     }
   }
@@ -114,3 +124,15 @@ export class SandboxService {
 }
 
 const toState = ({ status, error }: Sandbox): SandboxState => ({ status, error });
+
+const UNREACHABLE = "Can't reach the sandbox service. Retrying…";
+
+/** "gone" means OpenSandbox says so; "unreachable" means we couldn't ask it. */
+async function liveness(sandboxId: string | null): Promise<'running' | 'gone' | 'unreachable'> {
+  if (!sandboxId) return 'gone';
+  try {
+    return (await getOpenSandboxState(sandboxId)) === 'Running' ? 'running' : 'gone';
+  } catch {
+    return 'unreachable';
+  }
+}
