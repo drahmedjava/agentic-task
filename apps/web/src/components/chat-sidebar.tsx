@@ -45,7 +45,7 @@ export function ChatSidebar({ chats, activeId, onNew, onOpen, onRename, onDelete
             key={chat.id}
             className={cn(
               'group flex items-start gap-1 rounded-md p-2 hover:bg-sidebar-accent',
-              chat.id === activeId && 'bg-sidebar-accent',
+              chat.id === activeId && 'bg-sidebar-selected shadow-sm hover:bg-sidebar-selected',
             )}
           >
             {editingId === chat.id ? (
