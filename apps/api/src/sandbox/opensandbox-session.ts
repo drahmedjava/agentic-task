@@ -13,6 +13,7 @@ import type {
 } from '@ai-sdk/provider-utils';
 import { ConnectionConfig, Sandbox, SandboxManager, type Execution } from '@alibaba-group/opensandbox';
 import { config } from '../config.js';
+import { SANDBOX_NETWORK_POLICY } from './network-policy.js';
 import type { SandboxVolume } from './chat-storage.js';
 
 type SandboxRunResult = Awaited<ReturnType<SandboxSession['run']>>;
@@ -58,6 +59,8 @@ export async function createOpenSandbox(options: {
     timeoutSeconds: null,
     resource: { cpu: '2', memory: '4Gi' },
     env: options.env ?? {},
+    // Outbound traffic: denied except for the allowlist (model APIs, packages, git).
+    networkPolicy: SANDBOX_NETWORK_POLICY,
     metadata: options.metadata,
     volumes: options.volumes,
     signal: options.abortSignal,

@@ -3,13 +3,13 @@
 # The API key is not stored here: it comes from OPENSANDBOX_SERVER_API_KEY (.env).
 
 [server]
-host = "0.0.0.0"
+# Loopback only (the server runs on the host network, see docker-compose.yml).
+host = "127.0.0.1"
 port = 8090
 max_sandbox_timeout_seconds = 86400
 
 [proxy]
-# The server runs in a container; sandboxes are siblings on Docker's bridge network,
-# so route through host-published ports instead of container IPs.
+# Reach sandboxes through their host-published ports (127.0.0.1), not container IPs.
 resolve_internal = false
 
 [log]
@@ -40,4 +40,7 @@ mode = "direct"
 
 [egress]
 image = "opensandbox/egress:release-1.2.1"
+# Enforce the network policy on IP traffic too (nftables), not only on DNS lookups:
+# otherwise a process connecting to an IP address directly would get through.
+mode = "dns+nft"
 readiness_timeout_seconds = 30.0

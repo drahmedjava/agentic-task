@@ -23,8 +23,10 @@ services:
 
   opensandbox:
     image: opensandbox/server:release-1.2.1
-    ports: ["127.0.0.1:8090:8090"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
+    # Host network: sandbox ports are published on the host's 127.0.0.1, and the server
+    # must reach them (e.g. to health-check a sandbox's egress sidecar). It listens on
+    # 127.0.0.1:8090 only (infra/opensandbox.toml).
+    network_mode: host
     environment:
       SANDBOX_CONFIG_PATH: /etc/opensandbox/config.toml
       OPENSANDBOX_SERVER_API_KEY: ${OPENSANDBOX_API_KEY:?set OPENSANDBOX_API_KEY in .env}
