@@ -46,9 +46,10 @@ export class SandboxService {
    * "error", and "error" is never retried automatically (no restart loops).
    */
   async state(chatId: string): Promise<SandboxState | null> {
-    // A start in flight is "starting", even before it has written its first row update.
-    if (this.pending.has(chatId)) return { status: 'starting', error: null };
     const row = await this.row(chatId);
+    // A start in flight is "starting", even before it has written its first row update.
+    // Not when the row is "ready": then it is only a quick reattach (every turn does one).
+    if (this.pending.has(chatId) && row?.status !== 'ready') return { status: 'starting', error: null };
     if (!row) return null;
 
     // "starting" with nothing in flight means the backend restarted mid-create: start again.
