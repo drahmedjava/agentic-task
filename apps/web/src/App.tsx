@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChatSidebar } from '@/components/chat-sidebar'
 import { ChatView } from '@/components/chat-view'
 import { SandboxBadge } from '@/components/sandbox-badge'
@@ -8,7 +8,7 @@ import { WorkspaceFiles } from '@/components/workspace-files'
 import { useChatId } from '@/hooks/use-chat-id'
 import { useChats } from '@/hooks/use-chats'
 import { useSandbox } from '@/hooks/use-sandbox'
-import { api } from '@/lib/api'
+import { api, type Agent } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 // Three panes, as in the wireframe: chats | conversation | workspace (preview + files).
@@ -20,12 +20,14 @@ export default function App() {
   const sandbox = useSandbox(active?.id ?? null, () => void chats.refresh())
   // Bumped when a turn ends, so the Files tab reloads what the agent may have changed.
   const [turnsEnded, setTurnsEnded] = useState(0)
+  const [agents, setAgents] = useState<Agent[]>([])
+  useEffect(() => void api.agents().then(setAgents), [])
   const ready = sandbox.state?.status === 'ready'
 
   async function newChat() {
     // Defaults to the first agent/model; the composer pickers change it before the first message.
-    const [agent] = await api.agents()
-    const chat = await chats.create(agent.id, agent.models[0])
+    const [agent] = agents.length ? agents : await api.agents()
+    const chat = await chats.create(agent.id, agent.models[0].id)
     openChat(chat.id)
   }
 
@@ -47,7 +49,7 @@ export default function App() {
         activeId={chatId}
         onNew={newChat}
         onOpen={openChat}
-        onRename={chats.rename}
+        onRename={(id, title) => chats.update(id, { title })}
         onDelete={deleteChat}
       />
 
@@ -59,7 +61,9 @@ export default function App() {
               <SandboxBadge state={sandbox.state} onRestart={sandbox.restart} />
             </header>
             <ChatView
-              chatId={active.id}
+              chat={active}
+              agents={agents}
+              onAgentChange={(harness, model) => void chats.update(active.id, { harness, model })}
               onTurnEnd={() => {
                 void chats.refresh()
                 setTurnsEnded((n) => n + 1)

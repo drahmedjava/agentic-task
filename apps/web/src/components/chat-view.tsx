@@ -13,10 +13,19 @@ import {
 } from '@/components/ai-elements/prompt-input'
 import { AddAttachmentButton, ComposerAttachments, MAX_FILE_SIZE, MAX_FILES, MessageAttachments } from '@/components/message-attachments'
 import { MessagePart } from '@/components/message-parts'
-import { api } from '@/lib/api'
+import { AgentPicker } from '@/components/agent-picker'
+import { api, type Agent, type ChatSummary } from '@/lib/api'
 
 /** Loads the chat's saved messages, then hands them to the live conversation. */
-export function ChatView({ chatId, onTurnEnd }: { chatId: string; onTurnEnd: () => void }) {
+type ChatViewProps = {
+  chat: ChatSummary
+  agents: Agent[]
+  onAgentChange: (harness: string, model: string) => void
+  onTurnEnd: () => void
+}
+
+export function ChatView({ chat, ...props }: ChatViewProps) {
+  const chatId = chat.id
   const [initial, setInitial] = useState<UIMessage[] | null>(null)
 
   useEffect(() => {
@@ -30,10 +39,11 @@ export function ChatView({ chatId, onTurnEnd }: { chatId: string; onTurnEnd: () 
 
   if (!initial) return <div className="flex-1" />
   // Keyed by chat: useChat only reads its initial messages on mount.
-  return <LiveChat key={chatId} chatId={chatId} initial={initial} onTurnEnd={onTurnEnd} />
+  return <LiveChat key={chatId} chat={chat} initial={initial} {...props} />
 }
 
-function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIMessage[]; onTurnEnd: () => void }) {
+function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd }: ChatViewProps & { initial: UIMessage[] }) {
+  const chatId = chat.id
   const { messages, setMessages, sendMessage, addToolOutput, status, error } = useChat({
     id: chatId,
     messages: initial,
@@ -125,6 +135,13 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
           <PromptInputFooter>
             <PromptInputTools>
               <AddAttachmentButton disabled={questionPending} />
+              <AgentPicker
+                agents={agents}
+                harness={chat.harness}
+                model={chat.model}
+                locked={messages.length > 0 || busy}
+                onChange={onAgentChange}
+              />
               {attachError && <span className="text-xs text-destructive">{attachError}</span>}
             </PromptInputTools>
             {/* Stop asks the server to end the turn; the stream then finishes on its own,

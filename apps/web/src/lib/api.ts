@@ -19,7 +19,7 @@ export type WorkspaceEntry = { path: string; type: 'file' | 'directory' }
 
 export type FileContent = { size: number; content: string | null; reason: 'binary' | 'too-large' | null }
 
-export type Agent = { id: string; label: string; models: string[] }
+export type Agent = { id: string; label: string; models: { id: string; label: string }[] }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -37,8 +37,8 @@ export const api = {
   messages: (id: string) => request<UIMessage[]>(`/chats/${id}/messages`),
   createChat: (body: { harness: string; model: string }) =>
     request<ChatSummary>('/chats', { method: 'POST', body: JSON.stringify(body) }),
-  renameChat: (id: string, title: string) =>
-    request<ChatSummary>(`/chats/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  updateChat: (id: string, changes: { title?: string; harness?: string; model?: string }) =>
+    request<ChatSummary>(`/chats/${id}`, { method: 'PATCH', body: JSON.stringify(changes) }),
   deleteChat: (id: string) => request<void>(`/chats/${id}`, { method: 'DELETE' }),
   sandbox: (id: string) => request<SandboxState>(`/chats/${id}/sandbox`),
   files: (id: string) => request<{ entries: WorkspaceEntry[]; truncated: boolean }>(`/chats/${id}/files`),

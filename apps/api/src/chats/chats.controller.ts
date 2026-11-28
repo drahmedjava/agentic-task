@@ -8,7 +8,12 @@ const CreateChat = z
   .object({ harness: z.string(), model: z.string(), title: z.string().trim().min(1).max(200).optional() })
   .refine((c) => isSupported(c.harness, c.model), { message: 'Unsupported harness/model' });
 
-const RenameChat = z.object({ title: z.string().trim().min(1).max(200) });
+// Rename, or pick another agent/model (only before the first message; checked by the service).
+const UpdateChat = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  harness: z.string().optional(),
+  model: z.string().optional(),
+});
 
 @Controller('chats')
 export class ChatsController {
@@ -30,8 +35,8 @@ export class ChatsController {
   }
 
   @Patch(':id')
-  rename(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(RenameChat)) body: z.infer<typeof RenameChat>) {
-    return this.chats.rename(id, body.title);
+  update(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(UpdateChat)) body: z.infer<typeof UpdateChat>) {
+    return this.chats.update(id, body);
   }
 
   @Delete(':id')

@@ -19,8 +19,9 @@ export function useChats() {
       await refresh()
       return chat
     },
-    async rename(id: string, title: string) {
-      await api.renameChat(id, title)
+    /** Renames the chat, or (before its first message) changes its agent and model. */
+    async update(id: string, changes: { title?: string; harness?: string; model?: string }) {
+      await api.updateChat(id, changes)
       await refresh()
     },
     async remove(id: string) {
