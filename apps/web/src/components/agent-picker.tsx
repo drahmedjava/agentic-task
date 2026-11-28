@@ -20,9 +20,14 @@ type Props = {
 export function AgentPicker({ agents, harness, model, locked, onChange }: Props) {
   const agent = agents.find((a) => a.id === harness)
   const title = locked ? 'Fixed once the chat has messages' : undefined
+  // Radix renders a hidden native <select> for forms. The composer clears its form after
+  // sending (form.reset()), which would snap these back to their first option and save
+  // that. Tying them to a form id that doesn't exist keeps them out of that reset.
+  const form = 'agent-picker'
   return (
     <>
       <PromptInputSelect
+        form={form}
         value={harness}
         disabled={locked}
         // Another agent starts on its first model.
@@ -40,7 +45,7 @@ export function AgentPicker({ agents, harness, model, locked, onChange }: Props)
         </PromptInputSelectContent>
       </PromptInputSelect>
 
-      <PromptInputSelect value={model} disabled={locked} onValueChange={(id) => onChange(harness, id)}>
+      <PromptInputSelect form={form} value={model} disabled={locked} onValueChange={(id) => onChange(harness, id)}>
         <PromptInputSelectTrigger aria-label="Model" title={title}>
           <PromptInputSelectValue />
         </PromptInputSelectTrigger>
