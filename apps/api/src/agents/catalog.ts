@@ -13,11 +13,22 @@ export const CATALOG = {
   // OpenCode names models "<provider>/<model>"; the provider decides which key it uses.
   opencode: {
     label: 'OpenCode',
-    models: [{ id: 'anthropic/claude-sonnet-5-5', label: 'Sonnet 5.5 (Anthropic)' }],
+    models: [
+      { id: 'anthropic/claude-sonnet-5-5', label: 'Sonnet 5.5 (Anthropic)' },
+      // Through OpenRouter (OPENROUTER_API_KEY). Ids as listed at openrouter.ai/models.
+      { id: 'openrouter/openai/gpt-6.2-sol', label: 'GPT-6.2 Sol (OpenRouter)' },
+      { id: 'openrouter/google/gemini-4-carbon', label: 'Gemini 4 Carbon (OpenRouter)' },
+      { id: 'openrouter/deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (OpenRouter)' },
+    ],
   },
 } as const satisfies Record<string, { label: string; models: readonly { id: string; label: string }[] }>;
 
 export type HarnessId = keyof typeof CATALOG;
+
+/** The API key a model needs: OpenRouter models use OpenRouter's, everything else Anthropic's. */
+export function requiredKey(model: string) {
+  return model.startsWith('openrouter/') ? 'OPENROUTER_API_KEY' : 'ANTHROPIC_API_KEY';
+}
 
 export function isSupported(harness: string, model: string): harness is HarnessId {
   const entry = CATALOG[harness as HarnessId];
