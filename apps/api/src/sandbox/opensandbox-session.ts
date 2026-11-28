@@ -60,7 +60,13 @@ export async function createOpenSandbox(options: {
     // We own the lifecycle (deleted with its chat), so no server-side expiry.
     timeoutSeconds: null,
     resource: { cpu: '2', memory: '4Gi' },
-    env: options.env ?? {},
+    env: {
+      // OpenSandbox's startup waits until the egress proxy's CA has been unchanged this long
+      // before trusting it (default 15 s, most of a cold start). The sidecar writes it before
+      // the sandbox starts, and a watcher still picks up later rotations every 30 s.
+      MITM_CA_STABILIZE_WINDOW: '1',
+      ...options.env,
+    },
     // Outbound traffic: denied except for the allowlist (model APIs, packages, git).
     networkPolicy: SANDBOX_NETWORK_POLICY,
     // The egress proxy that injects real keys outside the sandbox (see credential-vault.ts).
