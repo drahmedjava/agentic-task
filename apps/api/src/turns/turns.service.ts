@@ -11,7 +11,7 @@ import {
   type UIMessage,
 } from 'ai';
 import type { HarnessId } from '../agents/catalog.js';
-import { Agents } from '../agents/agents.js';
+import { Agents, credentialRules } from '../agents/agents.js';
 import { ChatsService } from '../chats/chats.service.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 import { AgentSessions } from './agent-sessions.js';
@@ -99,6 +99,8 @@ export class TurnsService implements OnModuleInit {
         execute: async ({ writer }) => {
           try {
             const sandbox = await this.sandboxes.ensure(chatId);
+            // Keys the adapters don't broker themselves (OpenRouter) go to the vault too.
+            await sandbox.addRequestTransformations(credentialRules(chat.model));
             const agent = this.agents.get(chat.harness as HarnessId, chat.model);
             session = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
             // The session holds the conversation; send only the new message (for an answer,

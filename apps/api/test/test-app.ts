@@ -46,6 +46,7 @@ const fakeSandbox = {
   run: async () => ({ exitCode: 0, stdout: '', stderr: '' }),
   stat: async () => null,
   writeBinaryFile: async () => {},
+  addRequestTransformations: async () => {},
 };
 const fakeSandboxes = {
   ensure: async () => fakeSandbox,

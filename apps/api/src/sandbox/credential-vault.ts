@@ -36,6 +36,7 @@ export function toVaultEntries(rules: ReadonlyArray<HarnessV1RequestTransformati
 /** Adds the rules' credentials to the sandbox's vault (creating it on first use). */
 export async function addToVault(sandbox: Sandbox, rules: ReadonlyArray<HarnessV1RequestTransformation>) {
   const { credentials, bindings } = toVaultEntries(rules);
+  if (credentials.length === 0) return;
   const vault = sandbox.credentialVault;
   const existing = await vault.listCredentials().catch(() => null); // null: no vault yet
   if (existing === null) {
