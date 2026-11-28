@@ -3,8 +3,11 @@
 # Build with `pnpm sandbox:image` (it supplies the *-bridge build contexts).
 FROM node:24.22.3-bookworm-slim
 
+# Python 3 (with pip and venv: Debian blocks system-wide pip installs) so agents can
+# build Python apps and run scripts; `python` points at python3.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git ca-certificates curl ripgrep procps \
+     python3 python3-pip python3-venv python-is-python3 \
   && rm -rf /var/lib/apt/lists/*
 
 # The harness bootstraps its bridge with pnpm.

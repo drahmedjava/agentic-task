@@ -26,7 +26,7 @@ export const PREVIEW_PORT = 8080;
 
 /** Tells the agent about its environment; also used as the agent's instructions. */
 export const SANDBOX_DESCRIPTION = [
-  `You are in a Linux sandbox (Debian, Node 24, pnpm, git). Work in ${WORKSPACE_DIR}.`,
+  `You are in a Linux sandbox (Debian, Node 24, pnpm, Python 3 with pip and venv, git). Work in ${WORKSPACE_DIR}.`,
   `To show the user the app, run its dev server on port ${PREVIEW_PORT}, bound to 0.0.0.0.`,
   'The user sees that port in a live preview next to this chat.',
   `Put the command that starts it in ${WORKSPACE_DIR}/start-server.sh (e.g. \`pnpm dev --host 0.0.0.0 --port ${PREVIEW_PORT}\`), and start it`,
