@@ -11,6 +11,7 @@ export type ChatSummary = {
   model: string
   updatedAt: string
   sandboxStatus: SandboxStatus | null
+  sandboxId: string | null
 }
 
 export type SandboxState = { status: SandboxStatus | null; error: string | null }

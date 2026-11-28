@@ -13,7 +13,7 @@ export class ChatsService {
     private readonly sandboxes: SandboxService,
   ) {}
 
-  // Sidebar list: each chat with its sandbox status (null until first message).
+  // Sidebar list: each chat with its sandbox's status and id (null until it first starts).
   list() {
     return this.db
       .select({
@@ -23,6 +23,7 @@ export class ChatsService {
         model: chats.model,
         updatedAt: chats.updatedAt,
         sandboxStatus: sandboxes.status,
+        sandboxId: sandboxes.sandboxId,
       })
       .from(chats)
       .leftJoin(sandboxes, eq(sandboxes.chatId, chats.id))

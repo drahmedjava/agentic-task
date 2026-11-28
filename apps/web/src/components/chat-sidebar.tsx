@@ -64,6 +64,12 @@ export function ChatSidebar({ chats, agents, activeId, onNew, onOpen, onRename, 
                 <span className="flex flex-wrap gap-1">
                   <AgentBadges agents={agents} chat={chat} />
                   {chat.sandboxStatus && <StatusPill status={chat.sandboxStatus} />}
+                  {/* Last 6 characters of the OpenSandbox id: enough to match the container in Docker. */}
+                  {chat.sandboxId && (
+                    <Badge variant="outline" className="font-mono" title={`Sandbox ${chat.sandboxId}`}>
+                      {chat.sandboxId.slice(-6)}
+                    </Badge>
+                  )}
                 </span>
               </button>
             )}
