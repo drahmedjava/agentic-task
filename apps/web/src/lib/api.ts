@@ -15,6 +15,10 @@ export type ChatSummary = {
 
 export type SandboxState = { status: SandboxStatus | null; error: string | null }
 
+export type WorkspaceEntry = { path: string; type: 'file' | 'directory' }
+
+export type FileContent = { size: number; content: string | null; reason: 'binary' | 'too-large' | null }
+
 export type Agent = { id: string; label: string; models: string[] }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -37,5 +41,8 @@ export const api = {
     request<ChatSummary>(`/chats/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
   deleteChat: (id: string) => request<void>(`/chats/${id}`, { method: 'DELETE' }),
   sandbox: (id: string) => request<SandboxState>(`/chats/${id}/sandbox`),
+  files: (id: string) => request<{ entries: WorkspaceEntry[]; truncated: boolean }>(`/chats/${id}/files`),
+  fileContent: (id: string, path: string) =>
+    request<FileContent>(`/chats/${id}/files/content?path=${encodeURIComponent(path)}`),
   startSandbox: (id: string) => request<SandboxState>(`/chats/${id}/sandbox`, { method: 'POST' }),
 }

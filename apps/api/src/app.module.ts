@@ -10,10 +10,11 @@ import { TurnsController } from './turns/turns.controller.js';
 import { TurnsService } from './turns/turns.service.js';
 import { AgentSessions } from './turns/agent-sessions.js';
 import { ResumableStreams } from './turns/resumable-streams.js';
+import { WorkspaceController } from './workspace/workspace.controller.js';
 
 @Module({
   imports: [DbModule],
-  controllers: [HealthController, AgentsController, ChatsController, SandboxController, TurnsController],
+  controllers: [HealthController, AgentsController, ChatsController, SandboxController, TurnsController, WorkspaceController],
   providers: [ChatsService, SandboxService, TurnsService, AgentSessions, ResumableStreams],
 })
 export class AppModule {}

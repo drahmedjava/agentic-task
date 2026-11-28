@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { ChatSidebar } from '@/components/chat-sidebar'
 import { ChatView } from '@/components/chat-view'
 import { SandboxBadge } from '@/components/sandbox-badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { WorkspaceFiles } from '@/components/workspace-files'
 import { useChatId } from '@/hooks/use-chat-id'
 import { useChats } from '@/hooks/use-chats'
 import { useSandbox } from '@/hooks/use-sandbox'
@@ -15,6 +17,8 @@ export default function App() {
   const active = chats.chats.find((c) => c.id === chatId)
   // Status changes also refresh the sidebar, which shows each chat's sandbox state.
   const sandbox = useSandbox(active?.id ?? null, () => void chats.refresh())
+  // Bumped when a turn ends, so the Files tab reloads what the agent may have changed.
+  const [turnsEnded, setTurnsEnded] = useState(0)
 
   async function newChat() {
     // Defaults to the first agent/model; the composer pickers change it before the first message.
@@ -52,7 +56,13 @@ export default function App() {
               <h1 className="truncate text-sm font-medium">{active.title}</h1>
               <SandboxBadge state={sandbox.state} onRestart={sandbox.restart} />
             </header>
-            <ChatView chatId={active.id} onTurnEnd={() => void chats.refresh()} />
+            <ChatView
+              chatId={active.id}
+              onTurnEnd={() => {
+                void chats.refresh()
+                setTurnsEnded((n) => n + 1)
+              }}
+            />
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -62,8 +72,8 @@ export default function App() {
       </main>
 
       {active && (
-        <section className="flex min-w-0 flex-col border-l p-3">
-          <Tabs defaultValue="preview" className="flex-1">
+        <section className="flex min-h-0 min-w-0 flex-col border-l p-3">
+          <Tabs defaultValue="preview" className="min-h-0 flex-1">
             <TabsList>
               <TabsTrigger value="preview">Preview</TabsTrigger>
               <TabsTrigger value="files">Files</TabsTrigger>
@@ -71,8 +81,8 @@ export default function App() {
             <TabsContent value="preview" className="text-sm text-muted-foreground">
               Your app, live.
             </TabsContent>
-            <TabsContent value="files" className="text-sm text-muted-foreground">
-              Sandbox files.
+            <TabsContent value="files" className="flex min-h-0 flex-col">
+              <WorkspaceFiles key={active.id} chatId={active.id} ready={sandbox.state?.status === 'ready'} refreshKey={turnsEnded} />
             </TabsContent>
           </Tabs>
         </section>

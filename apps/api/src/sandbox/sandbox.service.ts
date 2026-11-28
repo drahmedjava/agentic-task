@@ -67,6 +67,12 @@ export class SandboxService {
     return { status: 'starting', error: null };
   }
 
+  /** The chat's sandbox if it is already ready, else null. Never starts one (for read-only views). */
+  async ready(chatId: string): Promise<OpenSandboxSession | null> {
+    const state = await this.state(chatId);
+    return state?.status === 'ready' ? this.ensure(chatId) : null;
+  }
+
   /** Kills the chat's sandbox (and any orphan from a crash mid-create). */
   async destroy(chatId: string) {
     // Let an in-flight start finish first, or its container would outlive the chat.
