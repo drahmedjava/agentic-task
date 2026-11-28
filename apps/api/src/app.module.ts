@@ -6,10 +6,12 @@ import { ChatsController } from './chats/chats.controller.js';
 import { ChatsService } from './chats/chats.service.js';
 import { SandboxController } from './sandbox/sandbox.controller.js';
 import { SandboxService } from './sandbox/sandbox.service.js';
+import { TurnsController } from './turns/turns.controller.js';
+import { TurnsService } from './turns/turns.service.js';
 
 @Module({
   imports: [DbModule],
-  controllers: [HealthController, AgentsController, ChatsController, SandboxController],
-  providers: [ChatsService, SandboxService],
+  controllers: [HealthController, AgentsController, ChatsController, SandboxController, TurnsController],
+  providers: [ChatsService, SandboxService, TurnsService],
 })
 export class AppModule {}

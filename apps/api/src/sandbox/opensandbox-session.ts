@@ -24,6 +24,13 @@ export const BRIDGE_PORT = 4000;
 /** Port the app's dev server must listen on; the UI previews it. */
 export const PREVIEW_PORT = 8080;
 
+/** Tells the agent about its environment; also used as the agent's instructions. */
+export const SANDBOX_DESCRIPTION = [
+  `You are in a Linux sandbox (Debian, Node 24, pnpm, git). Work in ${WORKSPACE_DIR}.`,
+  `To show the user the app, run its dev server on port ${PREVIEW_PORT}, bound to 0.0.0.0, in the background.`,
+  'The user sees that port in a live preview next to this chat.',
+].join('\n');
+
 // Everything runs as the unprivileged `node` user (uid 1000) from the image:
 // Claude Code refuses to skip permission prompts as root.
 const AGENT_UID = 1000;
@@ -84,11 +91,7 @@ export class OpenSandboxSession implements HarnessV1NetworkSandboxSession {
   readonly id: string;
   readonly defaultWorkingDirectory = WORKSPACE_DIR;
   readonly ports = [BRIDGE_PORT, PREVIEW_PORT];
-  readonly description = [
-    `You are in a Linux sandbox (Debian, Node 24, pnpm, git). Work in ${WORKSPACE_DIR}.`,
-    `To show the user the app, run its dev server on port ${PREVIEW_PORT}, bound to 0.0.0.0, in the background.`,
-    'The user sees that port in a live preview next to this chat.',
-  ].join('\n');
+  readonly description = SANDBOX_DESCRIPTION;
 
   // File operations run as the agent user so the agent can edit what we write.
   private readonly files;
