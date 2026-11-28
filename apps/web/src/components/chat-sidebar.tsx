@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -72,7 +72,8 @@ export function ChatSidebar({ chats, activeId, onNew, onOpen, onRename, onDelete
                   <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              {/* Don't return focus to the trigger on close: it would steal focus from the rename input. */}
+              <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
                 <DropdownMenuItem onSelect={() => setEditingId(chat.id)}>Rename</DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(chat)}>
                   Delete
@@ -112,9 +113,17 @@ export function ChatSidebar({ chats, activeId, onNew, onOpen, onRename, onDelete
 // Enter or blur saves, Escape cancels.
 function RenameInput({ initial, onDone }: { initial: string; onDone: (title: string | null) => void }) {
   const [value, setValue] = useState(initial)
+  const ref = useRef<HTMLInputElement>(null)
+
+  // Focus after the dropdown menu has finished closing; autoFocus loses that race.
+  useEffect(() => {
+    const t = setTimeout(() => ref.current?.select())
+    return () => clearTimeout(t)
+  }, [])
+
   return (
     <Input
-      autoFocus
+      ref={ref}
       value={value}
       maxLength={200}
       onChange={(e) => setValue(e.target.value)}
