@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import type { HarnessAgentSession } from '@ai-sdk/harness/agent';
 import { getHarnessErrorMessage } from '@ai-sdk/harness/agent';
 import {
@@ -36,9 +36,15 @@ export class TurnsService {
     private readonly streams: ResumableStreams,
   ) {}
 
-  /** Starts a turn and returns its UI message stream (SSE chunks for useChat). */
+  /**
+   * Starts a turn and returns its UI message stream (SSE chunks for useChat).
+   * `message` is a new user message, or the latest assistant message with the user's
+   * answer to the agent's question: the harness then continues the paused turn and
+   * the answer streams into that same message.
+   */
   async start(chatId: string, message: UIMessage) {
     const chat = await this.chats.get(chatId);
+    if (message.role === 'assistant') await this.assertIsLatest(chatId, message);
     if (this.running.has(chatId)) throw new ConflictException('The agent is still working on the previous message');
     let saved!: () => void;
     const abort = new AbortController();
@@ -68,7 +74,8 @@ export class TurnsService {
             const sandbox = await this.sandboxes.ensure(chatId);
             const agent = getAgent(chat.harness as HarnessId, chat.model);
             session = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
-            // The session holds the conversation; send only the new message.
+            // The session holds the conversation; send only the new message (for an answer,
+            // the harness takes the trailing tool result and continues the paused turn).
             const result = await agent.stream({
               session,
               messages: await convertToModelMessages([message]),
@@ -95,6 +102,14 @@ export class TurnsService {
     } catch (error) {
       finish();
       throw error;
+    }
+  }
+
+  /** An answer may only update the chat's latest message, never rewrite history. */
+  private async assertIsLatest(chatId: string, message: UIMessage) {
+    const latest = (await this.chats.messages(chatId)).at(-1);
+    if (latest?.id !== message.id || latest.role !== 'assistant') {
+      throw new BadRequestException('Only the latest assistant message can be answered');
     }
   }
 

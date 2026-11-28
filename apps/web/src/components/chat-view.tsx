@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport, type UIMessage } from 'ai'
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls, type UIMessage } from 'ai'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import { Message, MessageContent } from '@/components/ai-elements/message'
 import {
@@ -33,7 +33,7 @@ export function ChatView({ chatId, onTurnEnd }: { chatId: string; onTurnEnd: () 
 }
 
 function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIMessage[]; onTurnEnd: () => void }) {
-  const { messages, setMessages, sendMessage, status, error } = useChat({
+  const { messages, setMessages, sendMessage, addToolOutput, status, error } = useChat({
     id: chatId,
     messages: initial,
     // On mount, pick up an answer that is still streaming (e.g. after a refresh).
@@ -44,10 +44,16 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
       prepareSendMessagesRequest: ({ messages }) => ({ body: { message: messages.at(-1) } }),
       prepareReconnectToStreamRequest: () => ({ api: `/api/chats/${chatId}/stream` }),
     }),
+    // Answering the agent's question sends the answered message back; the turn continues.
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     onFinish: onTurnEnd,
   })
   const [text, setText] = useState('')
   const busy = status === 'submitted' || status === 'streaming'
+  // The paused turn must be continued by answering; a new message can't start another one.
+  const questionPending = !busy && !!messages.at(-1)?.parts.some(
+    (p) => p.type === 'tool-askUserQuestions' && p.state === 'input-available',
+  )
 
   // Loaded mid-answer, but the answer finished before the resume request reached the
   // server: nothing to resume, and the answer is saved by now. Fetch it once.
@@ -72,7 +78,16 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
             <Message key={message.id} from={message.role}>
               <MessageContent>
                 {message.parts.map((part, j) => (
-                  <MessagePart key={j} part={part} streaming={busy && i === messages.length - 1} />
+                  <MessagePart
+                    key={j}
+                    part={part}
+                    streaming={busy && i === messages.length - 1}
+                    onAnswer={
+                      !busy && i === messages.length - 1
+                        ? (toolCallId, output) => void addToolOutput({ tool: 'askUserQuestions', toolCallId, output })
+                        : undefined
+                    }
+                  />
                 ))}
               </MessageContent>
             </Message>
@@ -85,19 +100,24 @@ function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIM
       <div className="p-3">
         <PromptInput
           onSubmit={({ text }) => {
-            if (!text.trim() || busy) return
+            if (!text.trim() || busy || questionPending) return
             void sendMessage({ text })
             setText('')
           }}
         >
           <PromptInputBody>
-            <PromptInputTextarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask the agent…" />
+            <PromptInputTextarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              disabled={questionPending}
+              placeholder={questionPending ? "Answer the agent's question above" : 'Ask the agent…'}
+            />
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
             {/* Stop asks the server to end the turn; the stream then finishes on its own,
                 with the partial answer kept. (useChat's stop() would only disconnect.) */}
-            <PromptInputSubmit status={status} onStop={() => void api.stopTurn(chatId)} disabled={!text.trim() && !busy} />
+            <PromptInputSubmit status={status} onStop={() => void api.stopTurn(chatId)} disabled={questionPending || (!text.trim() && !busy)} />
           </PromptInputFooter>
         </PromptInput>
       </div>

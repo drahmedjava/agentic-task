@@ -7,11 +7,12 @@ import { ZodPipe } from '../zod.pipe.js';
 import { ResumableStreams } from './resumable-streams.js';
 import { TurnsService } from './turns.service.js';
 
-// The client sends only the new user message; history is loaded from the database.
+// The client sends only the newest message; history is loaded from the database. That is
+// a new user message, or the last assistant message carrying the answer to a question.
 const SendMessage = z.object({
   message: z.object({
     id: z.string().min(1),
-    role: z.literal('user'),
+    role: z.enum(['user', 'assistant']),
     parts: z.array(z.object({ type: z.string() }).passthrough()).min(1),
   }),
 });

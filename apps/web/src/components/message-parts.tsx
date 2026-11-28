@@ -3,11 +3,19 @@ import { isToolUIPart } from 'ai'
 import { MessageResponse } from '@/components/ai-elements/message'
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning'
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
+import { AgentQuestions, type QuestionsInput, type QuestionsOutput } from '@/components/agent-questions'
 
 type Part = UIMessage['parts'][number]
 
-/** Renders one part of a message: text, reasoning, or a collapsible tool call. */
-export function MessagePart({ part, streaming }: { part: Part; streaming: boolean }) {
+type Props = {
+  part: Part
+  streaming: boolean
+  /** Answers a question the agent is waiting on (undefined when it can't be answered now). */
+  onAnswer?: (toolCallId: string, output: QuestionsOutput) => void
+}
+
+/** Renders one part of a message: text, reasoning, an agent question, or a collapsible tool call. */
+export function MessagePart({ part, streaming, onAnswer }: Props) {
   if (part.type === 'text') return <MessageResponse>{part.text}</MessageResponse>
 
   if (part.type === 'reasoning') {
@@ -16,6 +24,17 @@ export function MessagePart({ part, streaming }: { part: Part; streaming: boolea
         <ReasoningTrigger />
         <ReasoningContent>{part.text}</ReasoningContent>
       </Reasoning>
+    )
+  }
+
+  if (part.type === 'tool-askUserQuestions' && part.input) {
+    const waiting = part.state === 'input-available' && onAnswer
+    return (
+      <AgentQuestions
+        input={part.input as QuestionsInput}
+        output={part.state === 'output-available' ? (part.output as QuestionsOutput) : undefined}
+        onAnswer={waiting ? (output) => onAnswer(part.toolCallId, output) : undefined}
+      />
     )
   }
 
