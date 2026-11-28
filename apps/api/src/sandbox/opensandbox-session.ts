@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 import type {
   HarnessV1NetworkSandboxSession,
   HarnessV1PortEndpoint,
+  HarnessV1RequestTransformation,
 } from '@ai-sdk/harness';
 import type {
   Experimental_SandboxDirectoryEntry as SandboxDirectoryEntry,
@@ -13,6 +14,7 @@ import type {
 } from '@ai-sdk/provider-utils';
 import { ConnectionConfig, Sandbox, SandboxManager, type Execution } from '@alibaba-group/opensandbox';
 import { config } from '../config.js';
+import { addToVault } from './credential-vault.js';
 import { SANDBOX_NETWORK_POLICY } from './network-policy.js';
 import type { SandboxVolume } from './chat-storage.js';
 
@@ -61,6 +63,8 @@ export async function createOpenSandbox(options: {
     env: options.env ?? {},
     // Outbound traffic: denied except for the allowlist (model APIs, packages, git).
     networkPolicy: SANDBOX_NETWORK_POLICY,
+    // The egress proxy that injects real keys outside the sandbox (see credential-vault.ts).
+    credentialProxy: { enabled: true },
     metadata: options.metadata,
     volumes: options.volumes,
     signal: options.abortSignal,
@@ -258,6 +262,14 @@ export class OpenSandboxSession implements HarnessV1NetworkSandboxSession {
   };
 
   // ---- network and lifecycle -----------------------------------------------
+
+  /**
+   * Credential brokering. Because this exists, the harness puts only placeholder keys in
+   * the sandbox and hands us the real ones here, which go to the vault outside it.
+   */
+  addRequestTransformations = async (transformations: ReadonlyArray<HarnessV1RequestTransformation>) => {
+    await addToVault(this.sandbox, transformations);
+  };
 
   getPortEndpoint = async ({ port, protocol = 'http' }: { port: number; protocol?: 'http' | 'https' | 'ws' }) => {
     // Endpoint looks like "127.0.0.1:42243/proxy/4000" (execd's port proxy, loopback only).
