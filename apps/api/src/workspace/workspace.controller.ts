@@ -1,7 +1,8 @@
-import { BadRequestException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { posix } from 'node:path';
 import { ChatsService } from '../chats/chats.service.js';
 import { PREVIEW_PORT, WORKSPACE_DIR } from '../sandbox/opensandbox-session.js';
+import { startDevServer } from '../sandbox/dev-server.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 
 export type WorkspaceEntry = { path: string; type: 'file' | 'directory' };
@@ -66,6 +67,12 @@ export class WorkspaceController {
       () => false,
     );
     return { url, running };
+  }
+
+  /** Runs the workspace's start-server.sh (e.g. after the dev server crashed). */
+  @Post('preview/start')
+  async startPreview(@Param('id', ParseUUIDPipe) id: string) {
+    return { result: await startDevServer(await this.sandbox(id)) };
   }
 
   private async sandbox(chatId: string) {

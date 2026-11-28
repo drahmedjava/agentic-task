@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, RotateCw } from 'lucide-react'
+import { ExternalLink, Play, RotateCw } from 'lucide-react'
 import {
   WebPreview,
   WebPreviewBody,
@@ -7,6 +7,7 @@ import {
   WebPreviewNavigationButton,
   WebPreviewUrl,
 } from '@/components/ai-elements/web-preview'
+import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 
 type Props = {
@@ -46,13 +47,7 @@ export function WorkspacePreview({ chatId, ready, refreshKey }: Props) {
 
   if (!ready) return <Empty>Waiting for the sandbox…</Empty>
   if (!preview) return <Empty>Loading…</Empty>
-  if (!preview.running)
-    return (
-      <Empty>
-        Nothing is running on port 8080 yet. Ask the agent to build an app and start its dev server; it shows
-        up here.
-      </Empty>
-    )
+  if (!preview.running) return <NotRunning chatId={chatId} />
 
   return (
     <WebPreview key={`${preview.url}-${reload}`} defaultUrl={preview.url} className="min-h-0 flex-1">
@@ -67,6 +62,29 @@ export function WorkspacePreview({ chatId, ready, refreshKey }: Props) {
       </WebPreviewNavigation>
       <WebPreviewBody />
     </WebPreview>
+  )
+}
+
+// Nothing answers on :8080. The agent's start-server.sh can bring the server back
+// (it also runs by itself when the sandbox is replaced); the 3 s check then picks it up.
+function NotRunning({ chatId }: { chatId: string }) {
+  const [note, setNote] = useState<string | null>(null)
+  const start = async () => {
+    setNote('Starting…')
+    const { result } = await api.startPreview(chatId).catch(() => ({ result: null }))
+    if (result === 'no-script') setNote('No start-server.sh in the workspace yet. Ask the agent to build an app.')
+    else if (result === null) setNote('Could not start the dev server.')
+  }
+  return (
+    <Empty>
+      Nothing is running on port 8080. Ask the agent to build an app and start its dev server; it shows up here.
+      <div className="mt-3 flex items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => void start()}>
+          <Play /> Start dev server
+        </Button>
+        {note && <span className="text-xs">{note}</span>}
+      </div>
+    </Empty>
   )
 }
 

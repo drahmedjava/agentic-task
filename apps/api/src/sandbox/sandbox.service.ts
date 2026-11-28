@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { sandboxes, type Sandbox } from '../db/schema.js';
 import { volumeChatStorage, type ChatStorage } from './chat-storage.js';
+import { startDevServer } from './dev-server.js';
 import {
   connectOpenSandbox,
   createOpenSandbox,
@@ -113,6 +114,8 @@ export class SandboxService {
       await this.storage.restore(chatId, session);
       this.sessions.set(chatId, session);
       await this.save(chatId, { status: 'ready', sandboxId: session.id });
+      // A new container has no processes: bring the app's dev server back, without waiting for it.
+      startDevServer(session).catch((e) => this.logger.warn(`Dev server for chat ${chatId} didn't start: ${e}`));
       return session;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

@@ -44,6 +44,8 @@ export const api = {
   files: (id: string) => request<{ entries: WorkspaceEntry[]; truncated: boolean }>(`/chats/${id}/files`),
   fileContent: (id: string, path: string) =>
     request<FileContent>(`/chats/${id}/files/content?path=${encodeURIComponent(path)}`),
+  startPreview: (id: string) =>
+    request<{ result: 'started' | 'already-running' | 'no-script' }>(`/chats/${id}/preview/start`, { method: 'POST' }),
   preview: (id: string) => request<{ url: string; running: boolean }>(`/chats/${id}/preview`),
   startSandbox: (id: string) => request<SandboxState>(`/chats/${id}/sandbox`, { method: 'POST' }),
 }

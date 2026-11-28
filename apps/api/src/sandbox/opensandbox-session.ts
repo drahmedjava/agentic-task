@@ -28,8 +28,10 @@ export const PREVIEW_PORT = 8080;
 export const SANDBOX_DESCRIPTION = [
   `You are in a Linux sandbox (Debian, Node 24, pnpm, git). Work in ${WORKSPACE_DIR}.`,
   `To show the user the app, run its dev server on port ${PREVIEW_PORT}, bound to 0.0.0.0.`,
-  'Start it detached (e.g. `nohup pnpm dev > /tmp/dev.log 2>&1 &`) so it keeps running after your turn.',
   'The user sees that port in a live preview next to this chat.',
+  `Put the command that starts it in ${WORKSPACE_DIR}/start-server.sh (e.g. \`pnpm dev --host 0.0.0.0 --port ${PREVIEW_PORT}\`), and start it`,
+  'detached with `setsid nohup sh start-server.sh > /tmp/dev-server.log 2>&1 &` so it keeps running after your turn.',
+  'The workspace runs start-server.sh again by itself whenever the sandbox restarts.',
 ].join('\n');
 
 // Everything runs as the unprivileged `node` user (uid 1000) from the image:
