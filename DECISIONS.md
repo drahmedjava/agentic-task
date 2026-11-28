@@ -13,21 +13,20 @@ One page. The long form, with mechanics and measurements, is in [docs/DESIGN-NOT
 - **The preview loads the sandbox's published port directly.** There's no proxy, so asset paths and hot reload just work. *Limit:* it only works on the machine running Docker.
 - **Files tab reads on demand.** It refreshes when a turn ends, not live. Binary and large files are described rather than shown, and paths can't leave `/workspace`.
 - **Attachments are saved into the sandbox, and images also go to the model.** The harnesses accept only images inline. Files are stored as data URLs in Postgres, with a 10 MB limit per file.
+- **Keys never enter the sandbox; outbound traffic is denied by default.** The harness gives the sandbox placeholder keys only. Our sandbox session hands the real ones to OpenSandbox's Credential Vault, in an egress sidecar outside the container, whose proxy swaps them in as requests leave (OpenRouter's key is brokered the same way). The sidecar also enforces an allowlist (model APIs, npm, PyPI, GitHub) on DNS and IP. Tested: the agent's own `env` and a scan of every file and process find no key. *Cost:* sandbox start 0.6 s → ~5 s, hidden behind typing; no measurable effect on time to first token. *Gap:* the sidecar's two upstream DNS servers stay reachable by IP. Older sandboxes are replaced when their chat is next opened, and real keys that older harness sessions saved on the home volume are redacted.
 - **Loopback only.** There's no login, so the API, the infra and the sandbox ports all bind to `127.0.0.1`.
 - **Smaller calls:** ESM NestJS (the AI SDK packages are ESM-only); TypeScript 6 (what Nest's CLI supports); Drizzle with migrations on startup; the open chat kept in the URL hash; sandboxes run as the unprivileged `node` user with 2 CPUs and 4 GiB.
 
 ## What I cut
 
 - **Login.** It's a single-user local tool. *Risk:* anyone who can reach the API can run code in sandboxes; binding to loopback is the mitigation.
-- **Keeping keys out of the sandbox.** The Anthropic or OpenRouter key is passed to each sandbox at runtime (never baked into the image). This is the first stretch goal.
-- **Broad unit tests and UI tests.** 22 integration tests cover persistence and every turn-loop edge case: real HTTP, Postgres and Redis, with a scripted fake agent, so they need no model calls and run in 8 s. The UI is checked by hand against the list in `docs/PLAN.md`.
+- **Broad unit tests and UI tests.** 24 integration tests cover persistence and every turn-loop edge case: real HTTP, Postgres and Redis, with a scripted fake agent, so they need no model calls and run in 8 s. The UI is checked by hand against the list in `docs/PLAN.md`.
 - **Deleting a chat's volumes.** OpenSandbox has no API for it; `pnpm clean:volumes` removes the leftovers.
 
 ## With another week
 
-1. **Keys never enter the sandbox.** The harness can broker credentials if the sandbox session supports request transformations; it logs "Falling back to less secure credential forwarding" today. I'd implement that in the OpenSandbox adapter, behind an egress proxy that denies by default.
-2. **Tokens and cost in the UI.** Usage already arrives on each answer (`pnpm measure` reads it). I'd store it on the message and show a per-answer breakdown and a running chat total from our own price table.
-3. **More agents,** for example Codex or Pi, and switching harness mid-project while keeping the files.
-4. **Several API instances.** Move turn ownership and interrupted-turn cleanup from memory into Redis.
-5. **Idle stop and resume** through `ChatStorage` with object storage, and real volume deletion through the Docker API.
-6. **Playwright tests** for the must-have checklist, and a preview proxy so it works when deployed remotely.
+1. **Tokens and cost in the UI.** Usage already arrives on each answer (`pnpm measure` reads it). I'd store it on the message and show a per-answer breakdown and a running chat total from our own price table.
+2. **More agents,** for example Codex or Pi, and switching harness mid-project while keeping the files.
+3. **Several API instances.** Move turn ownership and interrupted-turn cleanup from memory into Redis.
+4. **Idle stop and resume** through `ChatStorage` with object storage, and real volume deletion through the Docker API.
+5. **Playwright tests** for the must-have checklist, and a preview proxy so it works when deployed remotely.

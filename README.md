@@ -24,7 +24,7 @@ Open http://localhost:5173.
 
 Pulling the image (about 430 MB compressed) is the slow part of a first start. The published image is x86-64; on another architecture, such as an ARM Mac, the pull fails and the image is built locally instead, which takes about 6 minutes. After the first start, `pnpm dev` alone is enough.
 
-Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from outside this machine. Keys stay in `.env` (git-ignored) and are never baked into an image.
+Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from outside this machine. Keys stay in `.env` (git-ignored), are never baked into an image, and never enter a sandbox (see below). The OpenSandbox server runs on Docker's host network; this setup is tested on Linux.
 
 | Command | What it does |
 |---|---|
@@ -32,7 +32,7 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 | `pnpm dev` | API + web (infra and image already up) |
 | `pnpm sandbox:image` | Builds the sandbox image locally |
 | `pnpm sandbox:push` | Builds it and pushes it to Docker Hub (`docker login` first). Bump the tag in `scripts/sandbox-image.sh` and `apps/api/src/config.ts` when the image changes. |
-| `pnpm test` | 22 integration tests (needs the infra; no model calls) |
+| `pnpm test` | 24 integration tests (needs the infra and internet access; no model calls) |
 | `pnpm measure` | Real turns through the running app → [docs/NUMBERS.md](docs/NUMBERS.md) (costs a few cents) |
 | `pnpm clean:volumes` | Removes Docker volumes left by deleted chats |
 
@@ -90,7 +90,11 @@ Where to look:
 - The backend killed mid-answer: the answer is kept up to its last step.
 - Redis or Postgres restarting under the API.
 
-**Stretch goals: none yet.** The plan is keys never entering the sandbox, then more agents and models, then tokens and cost. They come after the baseline is reviewed; see "With another week" in [DECISIONS.md](DECISIONS.md).
+**Stretch goals** (planned in `docs/PLAN.md`, phase 6):
+
+- 🔐 **Keys never enter the sandbox: done.** The sandbox only gets placeholder keys; OpenSandbox's Credential Vault, in an egress sidecar outside the container, swaps in the real ones as requests leave. Outbound traffic is denied except for model APIs, npm, PyPI and GitHub. The brief's target holds: the agent's own `env`, and a scan of every process and file in the sandbox, show no real key.
+- 🔀 More agents and models: next (Pi as a third harness, switching harness mid-project).
+- 💸 Tokens and cost: after that.
 
 ## Numbers
 
@@ -98,15 +102,15 @@ From [docs/NUMBERS.md](docs/NUMBERS.md) (`pnpm measure`, medians):
 
 | | Sandbox start | First token, first turn | First token, follow-up | Cost per turn |
 |---|---|---|---|---|
-| Claude Code · Sonnet 5.5 | 0.6 s | 8.5 s | 10.1 s | ~$0.0045 with a warm cache (~$0.05 cold) |
-| OpenCode · DeepSeek V4.1 Flash | 0.6 s | 10.7 s | 5.9 s | ~$0.0004 |
+| Claude Code · Sonnet 5.5 | 5.6 s | 7.3 s | 4.9 s | ~$0.0045 with a warm cache (~$0.05 cold) |
+| OpenCode · DeepSeek V4.1 Flash | 5.6 s | 6.7 s | 5.9 s | ~$0.0004 |
 
-How each number is measured is in that file.
+Sandbox start includes the egress sidecar and credential proxy that keep keys out of the sandbox; without them it was 0.6 s. How each number is measured is in that file.
 
 ## Known limitations
 
 - **Single user, local only:** there's no login, and the preview URL only works on the machine running Docker.
-- **API keys enter the sandbox** as runtime environment variables. Removing them is the first stretch goal.
+- **Sandbox egress:** the egress sidecar's two upstream DNS servers stay reachable by IP. Code in a sandbox can *use* the brokered keys through the proxy (it can't read them).
 - **One API instance:** cleanup after a restart assumes a single instance.
 - **Turn in flight when the API dies:** the agent keeps working in the sandbox for up to 60 s. Its file changes land, but they aren't in the saved answer.
 - **Deleted chats leave their volumes** until `pnpm clean:volumes`.
