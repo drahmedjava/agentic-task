@@ -1,0 +1,145 @@
+# Plan — Agent Workspace take-home
+
+Source: `Agent-Workspace-Take-Home.pdf` (not committed). Budget: 7 days, ~25–35 focused hours.
+
+Package versions checked on 2026-11-28 (they will be pinned exactly):
+`ai@7.0.184`, `@ai-sdk/harness@1.0.196`, `@ai-sdk/harness-claude-code@1.0.200`,
+`@ai-sdk/harness-opencode@1.0.199`, `@ai-sdk/react@4.0.189`, `@alibaba-group/opensandbox@1.2.1`.
+Local toolchain: Node 24.22, pnpm 12.4, Docker 29, Compose 2.40.
+
+---
+
+## 1. Classification of every point in the brief
+
+### A. Action plan — things only you (Ahmed) do
+
+| # | Action | When |
+|---|--------|------|
+| A1 | Put `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` in `.env` (never commit it) | Before phase 2 |
+| A2 | Review each commit (small on purpose). You must be able to explain every line in the follow-up call | Continuously |
+| A3 | Test the must-haves by hand against the checklist in §3 and give feedback **before** any stretch goal starts | End of phase 4 |
+| A4 | Run the clean-machine test: fresh clone → follow README → working in < 10 min | Phase 5 |
+| A5 | Run `pnpm measure` and check the numbers in `docs/NUMBERS.md` (TTFT, sandbox start, cost per turn) | Phase 5 |
+| A6 | Record the 5-minute video: demo first, then a walkthrough of the most interesting code (sandbox adapter, turn loop, resume) | Last day |
+| A7 | Review and personalise the drafted `README.md`, `DECISIONS.md`, `docs/AI-USAGE.md` (I draft them as you; they must be honest) | Last day |
+| A8 | Push the repo and send it, with video link | Day 7 |
+| A9 | Prepare for the 60-min call: demo, defend 1–2 decisions, be ready for a small live change | After submit |
+
+### B. Guidelines — rules every commit follows
+
+Stack (required, so they "compare like with like"):
+- Frontend: React + TypeScript (Vite), shadcn/ui, AI Elements, `@ai-sdk/react` `useChat`. Use AI Elements, then make them ours.
+- Backend: NestJS. It owns chats, sandboxes and the agent turn loop.
+- Agents: AI SDK v7 (`ai`) + `@ai-sdk/harness`, at least `harness-claude-code` + one other (we use `harness-opencode`).
+- Sandboxes: OpenSandbox (`@alibaba-group/opensandbox`), Docker runtime, local. We implement the harness sandbox interface on top of it.
+- PostgreSQL for chats, messages, sandbox state. Redis for resumable streams.
+- `docker compose` for infra + **one documented command** to run everything. Must run on a clean machine.
+
+Ground rules:
+- No Vercel Sandbox, E2B or other hosted sandboxes.
+- Never commit an API key; `.env` is ignored, `.env.example` is shipped. No key baked into any image.
+- Pin every dependency version exactly (`save-exact`, lockfile committed).
+- Small commits, one per feature, readable history. No giant final commit.
+- Read and use the AI SDK / harness / OpenSandbox docs as intended (no hand-rolled replacements for what the SDK gives).
+- Minimal, clear code; I must be able to explain all of it.
+- Handle edge cases: stop mid-tool-call, refresh during a question, sandbox that dies, backend restart mid-turn.
+- Back every claim with a measurement; write honest notes on what doesn't work.
+- Product decision unclear → pick one, write it in `DECISIONS.md`, move on.
+- Wireframes are a guide, not a spec.
+- Stretch goals only on top of a solid baseline (red flag otherwise).
+
+Scoring to keep in mind: must-haves 30%, architecture/code 25%, stretch depth 20%, UX polish 15%, docs/numbers/decisions 10%.
+
+### C. Features to commit
+
+Must-haves (all of them, in phases 1–4):
+- **Chats**: sidebar create / open / rename / delete · stored in Postgres, reload or backend restart loses nothing · pick harness + model per chat.
+- **Agent turns**: stream text, reasoning, tool calls with AI Elements (collapsible tools) · Stop ends the turn cleanly and keeps the partial answer · refresh mid-answer resumes the stream (Redis) · agent question shown inline, answering continues the turn.
+- **Sandboxes**: one OpenSandbox sandbox per chat implementing the harness sandbox interface · follow-ups continue the same agent session · status visible (starting / ready / error).
+- **Workspace panel**: file tree + read-only file viewer · live preview of the dev server (:8080) · attach an image or file to a message.
+
+Stretch goals — **not started until you sign off the baseline** (your picks):
+- 🔐 Keys never enter the sandbox (credential broker outside container, egress deny-by-default).
+- 🔀 More agents and models (3+ harnesses, switch harness mid-project keeping files).
+- 💸 Tokens and cost (per-message breakdown, own price table, running chat total).
+- Not planned: fast first reply, idle stop/resume, "worked for", ops view, cloud-ready.
+
+Hand-in deliverables: Git repo · README (setup < 10 min, architecture sketch, done list) · DECISIONS.md (one page) · 5-min video · numbers (TTFT, sandbox start, cost per turn + method) · AI-usage note.
+
+---
+
+## 2. Commit plan
+
+Layout: pnpm workspace — `apps/api` (NestJS), `apps/web` (Vite React), `docker/` (sandbox image), `docker-compose.yml`.
+Each line below is one commit. ★ = you test it before I continue.
+
+### Phase 0 — foundation
+1. `chore: pnpm workspace, pinned versions, .env.example, root scripts`
+2. `chore(infra): docker compose for postgres, redis, opensandbox server`
+3. `feat(api): NestJS app with validated env config and /health`
+4. `feat(api): database schema and migrations for chats, messages, sandboxes`
+5. `feat(api): chats REST API (create, list, get, rename, delete)`
+6. `feat(web): Vite + shadcn + AI Elements shell with three-pane layout`
+7. `feat(web): chat sidebar (create, open, rename, delete)` ★
+
+### Phase 1 — sandbox
+8. `feat(sandbox): sandbox runtime image (node 24, agent CLIs, no secrets)`
+9. `feat(sandbox): OpenSandbox implementation of the harness sandbox interface`
+10. `feat(sandbox): one sandbox per chat, status persisted and shown (starting/ready/error), reattach after restart` ★
+
+### Phase 2 — Claude Code, one model (claude-sonnet-5-5)
+11. `feat(agent): turn loop with Claude Code harness, streams UI messages, persists them`
+12. `feat(web): useChat with AI Elements message, reasoning and collapsible tool parts` ★
+13. `feat(agent): follow-ups resume the same harness session`
+14. `feat(stream): resumable streams in Redis, refresh resumes mid-answer`
+15. `feat(agent): stop ends the turn cleanly and keeps the partial answer`
+16. `feat(agent): agent questions rendered inline, answer continues the turn` ★
+
+### Phase 3 — workspace panel
+17. `feat(workspace): file tree and read-only file viewer`
+18. `feat(workspace): live preview of the sandbox dev server on :8080`
+19. `feat(chat): attach images and files to a message` ★
+
+### Phase 4 — models and providers (shows the cost of "new model" vs "new provider")
+20. `feat(agent): model picker, add Claude Code models (opus-5-5, haiku-5-5)` — expected diff: model list + picker only
+21. `feat(agent): OpenCode harness with one model` — expected diff: new adapter registration + image deps
+22. `feat(agent): OpenCode models via OpenRouter` — expected diff: provider config + key + model list
+23. `fix: edge cases (sandbox dies, backend restart mid-turn, refresh during question, stop mid-tool)` ★
+
+### Phase 5 — proof and docs
+24. `test: integration tests for chats, turn loop, stop and resume`
+25. `feat(scripts): pnpm measure — TTFT, sandbox start, cost per turn → docs/NUMBERS.md`
+26. `docs: README, architecture sketch, DECISIONS.md, AI-USAGE.md`
+
+→ **Stop. You test the full must-have checklist (§3) and give feedback.**
+
+### Phase 6 — stretch (only after your feedback)
+Keys never enter the sandbox → More agents and models → Tokens and cost. Each as its own small commit series, measured and documented.
+
+---
+
+## 3. Must-have acceptance checklist (for A3)
+
+- [ ] Create, open, rename, delete chats from the sidebar
+- [ ] Reload page: chats + messages intact. `docker compose restart` / kill API: still intact
+- [ ] New chat: pick harness + model; the choice is shown on the chat
+- [ ] Text, reasoning and tool calls stream; tool calls collapse
+- [ ] Stop mid-text and mid-tool-call: turn ends, partial answer stays after reload
+- [ ] Refresh mid-answer: stream continues where it was
+- [ ] Agent asks a question: shown inline; answering continues; refresh while question open still shows it
+- [ ] Each chat has its own sandbox; status starting → ready; kill the container → error shown, next message recovers
+- [ ] Follow-up "what did I just ask you?" answers correctly
+- [ ] File tree shows files the agent wrote; viewer is read-only
+- [ ] Preview shows the app on :8080 and updates live
+- [ ] Attach an image and a text file; the agent can see both
+- [ ] Works for Claude Code and OpenCode
+
+## 4. Working decisions (go to DECISIONS.md)
+
+- Harness and model are chosen at chat creation and locked after the first message (a harness session can't move between agents; switching mid-project is a stretch goal).
+- Baseline passes the API key to the sandbox as a runtime env var (never in the image). Removing it is the "keys never enter the sandbox" stretch.
+- Sandbox is created lazily on the first message, not on chat creation (no cost for empty chats).
+- Test runner: Vitest. PDF brief is git-ignored.
+- ORM: Drizzle (thin, typed, SQL-like).
+- OpenCode's first model uses the Anthropic key (commit 21). OpenRouter comes in commit 22 with OpenAI GPT, Google Gemini and DeepSeek (latest coding models, exact IDs checked against OpenRouter at that commit).
+- Pace: stop at every ★ for review. Commits carry a `Co-Authored-By: Claude` trailer.
