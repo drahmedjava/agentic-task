@@ -1,4 +1,5 @@
 import { ChatSidebar } from '@/components/chat-sidebar'
+import { ChatView } from '@/components/chat-view'
 import { SandboxBadge } from '@/components/sandbox-badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useChatId } from '@/hooks/use-chat-id'
@@ -44,12 +45,15 @@ export default function App() {
         onDelete={deleteChat}
       />
 
-      <main className="flex min-w-0 flex-col">
+      <main className="flex min-h-0 min-w-0 flex-col">
         {active ? (
-          <header className="flex items-center justify-between gap-2 border-b px-4 py-2">
-            <h1 className="truncate text-sm font-medium">{active.title}</h1>
-            <SandboxBadge state={sandbox.state} onRestart={sandbox.restart} />
-          </header>
+          <>
+            <header className="flex items-center justify-between gap-2 border-b px-4 py-2">
+              <h1 className="truncate text-sm font-medium">{active.title}</h1>
+              <SandboxBadge state={sandbox.state} onRestart={sandbox.restart} />
+            </header>
+            <ChatView chatId={active.id} onTurnEnd={() => void chats.refresh()} />
+          </>
         ) : (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
             {chats.chats.length ? 'Select a chat or create a new one.' : 'Create a chat to start.'}

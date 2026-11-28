@@ -1,3 +1,5 @@
+import type { UIMessage } from 'ai'
+
 // Thin typed wrappers around the NestJS REST API (proxied by Vite at /api).
 
 export type SandboxStatus = 'starting' | 'ready' | 'error' | 'stopped'
@@ -27,6 +29,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   agents: () => request<Agent[]>('/agents'),
   listChats: () => request<ChatSummary[]>('/chats'),
+  getChat: (id: string) => request<ChatSummary & { messages: UIMessage[] }>(`/chats/${id}`),
   createChat: (body: { harness: string; model: string }) =>
     request<ChatSummary>('/chats', { method: 'POST', body: JSON.stringify(body) }),
   renameChat: (id: string, title: string) =>
