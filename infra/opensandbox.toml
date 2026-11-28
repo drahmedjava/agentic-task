@@ -1,0 +1,41 @@
+# OpenSandbox server config for local development (Docker runtime).
+# Reference: github.com/opensandbox-group/OpenSandbox/blob/main/server/configuration.md
+# The API key is not stored here: it comes from OPENSANDBOX_SERVER_API_KEY (.env).
+
+[server]
+host = "0.0.0.0"
+port = 8090
+max_sandbox_timeout_seconds = 86400
+
+[proxy]
+# The server runs in a container; sandboxes are siblings on Docker's bridge network,
+# so route through host-published ports instead of container IPs.
+resolve_internal = false
+
+[log]
+level = "INFO"
+
+[runtime]
+type = "docker"
+execd_image = "opensandbox/execd:release-1.2.1"
+
+[store]
+type = "sqlite"
+path = "/data/opensandbox.db"
+
+[docker]
+network_mode = "bridge"
+# Sandbox ports are published on the host; host.docker.internal points back to it.
+host_ip = "host.docker.internal"
+port_range_min = 40000
+port_range_max = 60000
+drop_capabilities = ["AUDIT_WRITE", "MKNOD", "NET_ADMIN", "NET_RAW", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_TIME", "SYS_TTY_CONFIG"]
+no_new_privileges = true
+pids_limit = 4096
+
+[ingress]
+mode = "direct"
+
+[egress]
+image = "opensandbox/egress:release-1.2.1"
+readiness_timeout_seconds = 30.0
