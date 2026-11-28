@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { HarnessAgentSession } from '@ai-sdk/harness/agent';
 import { getHarnessErrorMessage } from '@ai-sdk/harness/agent';
 import {
@@ -24,7 +24,7 @@ const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
  * Runs the chat's harness inside the chat's sandbox and persists both messages.
  */
 @Injectable()
-export class TurnsService {
+export class TurnsService implements OnModuleInit {
   private readonly logger = new Logger(TurnsService.name);
   // Chats with a turn in progress (one at a time per chat): how to stop it, and a
   // promise that resolves once the turn is saved.
@@ -36,6 +36,21 @@ export class TurnsService {
     private readonly agentSessions: AgentSessions,
     private readonly streams: ResumableStreams,
   ) {}
+
+  /**
+   * Turns that were streaming when the API stopped are over: the answer is saved up to its
+   * last finished step, and its unfinished tool calls are marked as interrupted. The turn in
+   * the sandbox stops on its own once its host is gone (hostDisconnectTimeoutMs).
+   */
+  async onModuleInit() {
+    for (const chatId of await this.streams.clearInterrupted()) {
+      const last = (await this.chats.messages(chatId)).at(-1);
+      if (last?.role === 'assistant') {
+        await this.chats.saveMessage(chatId, markUnfinishedTools(last, 'Interrupted: the server restarted'));
+      }
+      this.logger.warn(`Turn in chat ${chatId} was interrupted by a restart`);
+    }
+  }
 
   /**
    * Starts a turn and returns its UI message stream (SSE chunks for useChat).
@@ -59,9 +74,16 @@ export class TurnsService {
       await this.chats.saveMessage(chatId, message);
       const history = await this.chats.messages(chatId);
       let session: HarnessAgentSession | undefined;
+      // Saves run one after another, so an earlier step's save can't overwrite a later one.
+      let saving = Promise.resolve();
+      const save = (answer: UIMessage) =>
+        (saving = saving
+          .then(() => (answer.parts.length > 0 ? this.chats.saveMessage(chatId, answer) : undefined))
+          .catch((error) => this.logger.error(`Saving the answer in chat ${chatId} failed: ${error}`)));
       // Unknown errors are masked for the client (getHarnessErrorMessage), so log them here.
+      // Not every error ends the turn (e.g. a tool the harness doesn't declare still runs).
       const onError = (error: unknown) => {
-        this.logger.error(`Turn in chat ${chatId} failed: ${error instanceof Error ? error.stack : error}`);
+        this.logger.error(`Error in a turn of chat ${chatId}: ${error instanceof Error ? error.stack : error}`);
         return getHarnessErrorMessage(error);
       };
 
@@ -87,10 +109,13 @@ export class TurnsService {
             if (!abort.signal.aborted) throw error; // stopped before the agent started: not an error
           }
         },
+        // Save the answer so far after every step (each model call, e.g. around tool calls),
+        // so a backend crash mid-answer loses at most the step in progress.
+        onStepEnd: ({ responseMessage }) => save(responseMessage),
         onEnd: async ({ responseMessage, isAborted }) => {
           try {
-            const answer = isAborted ? markUnfinishedToolsStopped(responseMessage) : responseMessage;
-            if (answer.parts.length > 0) await this.chats.saveMessage(chatId, answer);
+            const answer = isAborted ? markUnfinishedTools(responseMessage, 'Stopped by the user') : responseMessage;
+            await save(answer);
             if (session) await this.agentSessions.park(chatId, session);
             await this.streams.end(chatId);
           } catch (error) {
@@ -125,11 +150,11 @@ export class TurnsService {
   }
 }
 
-/** Tool calls cut off by Stop would otherwise show as running forever. */
-function markUnfinishedToolsStopped(message: UIMessage): UIMessage {
+/** Tool calls cut off (by Stop, or a restart) would otherwise show as running forever. */
+function markUnfinishedTools(message: UIMessage, reason: string): UIMessage {
   const parts = message.parts.map((part) =>
     isToolUIPart(part) && (part.state === 'input-streaming' || part.state === 'input-available')
-      ? ({ ...part, input: part.input ?? {}, state: 'output-error', errorText: 'Stopped by the user' } as UIMessage['parts'][number])
+      ? ({ ...part, input: part.input ?? {}, state: 'output-error', errorText: reason } as UIMessage['parts'][number])
       : part,
   );
   return { ...message, parts };

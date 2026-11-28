@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { generateId } from 'ai';
 import { eq, isNotNull } from 'drizzle-orm';
 import { createResumableStreamContext } from 'resumable-stream/redis';
@@ -11,8 +11,7 @@ import { chats } from '../db/schema.js';
  * stream while it is active.
  */
 @Injectable()
-export class ResumableStreams implements OnModuleInit {
-  private readonly logger = new Logger(ResumableStreams.name);
+export class ResumableStreams {
   // Long-running server: nothing to keep alive (waitUntil null). Redis from REDIS_URL.
   private readonly context = createResumableStreamContext({ waitUntil: null });
 
@@ -20,15 +19,15 @@ export class ResumableStreams implements OnModuleInit {
 
   /**
    * Streams active when the API stopped have no producer any more; resuming one would hang.
-   * Assumes a single API instance (see DECISIONS.md).
+   * Clears them and returns their chats. Assumes a single API instance (see DECISIONS.md).
    */
-  async onModuleInit() {
+  async clearInterrupted(): Promise<string[]> {
     const cleared = await this.db
       .update(chats)
       .set({ activeStreamId: null })
       .where(isNotNull(chats.activeStreamId))
       .returning({ id: chats.id });
-    if (cleared.length) this.logger.warn(`Cleared ${cleared.length} stream(s) interrupted by a restart`);
+    return cleared.map((c) => c.id);
   }
 
   /** Starts copying a turn's SSE stream to Redis and marks it as the chat's active stream. */
