@@ -12,7 +12,7 @@ import type { HarnessId } from '../agents/catalog.js';
 import { getAgent } from '../agents/agents.js';
 import { ChatsService } from '../chats/chats.service.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
-import type { OpenSandboxSession } from '../sandbox/opensandbox-session.js';
+import { AgentSessions } from './agent-sessions.js';
 
 const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
 
@@ -23,14 +23,13 @@ const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
 @Injectable()
 export class TurnsService {
   private readonly logger = new Logger(TurnsService.name);
-  // Live harness sessions, reused across turns so the agent keeps its context.
-  private readonly sessions = new Map<string, { session: HarnessAgentSession; sandboxId: string }>();
   // Chats with a turn in progress: one turn at a time per chat.
   private readonly running = new Set<string>();
 
   constructor(
     private readonly chats: ChatsService,
     private readonly sandboxes: SandboxService,
+    private readonly agentSessions: AgentSessions,
   ) {}
 
   /** Starts a turn and returns its UI message stream (SSE chunks for useChat). */
@@ -42,23 +41,32 @@ export class TurnsService {
     try {
       await this.chats.saveMessage(chatId, message);
       const history = await this.chats.messages(chatId);
+      let session: HarnessAgentSession | undefined;
+      // Unknown errors are masked for the client (getHarnessErrorMessage), so log them here.
+      const onError = (error: unknown) => {
+        this.logger.error(`Turn in chat ${chatId} failed: ${error instanceof Error ? error.stack : error}`);
+        return getHarnessErrorMessage(error);
+      };
 
       return createUIMessageStream({
         originalMessages: history,
         generateId: generateMessageId,
         // Errors before or during the turn reach the client as an error part, not a dropped connection.
-        onError: getHarnessErrorMessage,
+        onError,
         execute: async ({ writer }) => {
           const sandbox = await this.sandboxes.ensure(chatId);
           const agent = getAgent(chat.harness as HarnessId, chat.model);
-          const session = await this.session(chatId, sandbox, () => agent.createSession({ sessionId: chatId, sandboxSession: sandbox }));
+          session = await this.agentSessions.open(chatId, agent, sandbox);
           // The session holds the conversation; send only the new message.
           const result = await agent.stream({ session, messages: await convertToModelMessages([message]) });
-          writer.merge(toUIMessageStream({ stream: result.stream, onError: getHarnessErrorMessage }));
+          writer.merge(toUIMessageStream({ stream: result.stream, onError }));
         },
         onEnd: async ({ responseMessage }) => {
           try {
             if (responseMessage.parts.length > 0) await this.chats.saveMessage(chatId, responseMessage);
+            if (session) await this.agentSessions.park(chatId, session);
+          } catch (error) {
+            this.logger.error(`Saving the end of a turn in chat ${chatId} failed: ${error}`);
           } finally {
             this.running.delete(chatId);
           }
@@ -68,15 +76,5 @@ export class TurnsService {
       this.running.delete(chatId);
       throw error;
     }
-  }
-
-  /** The chat's harness session, created on first use or when its sandbox was replaced. */
-  private async session(chatId: string, sandbox: OpenSandboxSession, create: () => Promise<HarnessAgentSession>) {
-    const live = this.sessions.get(chatId);
-    if (live?.sandboxId === sandbox.id) return live.session;
-    const session = await create();
-    this.sessions.set(chatId, { session, sandboxId: sandbox.id });
-    this.logger.log(`Harness session started for chat ${chatId} in sandbox ${sandbox.id}`);
-    return session;
   }
 }

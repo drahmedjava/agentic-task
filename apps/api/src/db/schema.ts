@@ -37,6 +37,17 @@ export const sandboxes = pgTable('sandboxes', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// The harness session's resume state (from session.detach()), so the agent keeps its
+// context across turns and backend restarts. Secret: it holds the key that lets a host
+// reconnect to the agent's bridge. Kept apart from chats so it never reaches the browser.
+export const agentSessions = pgTable('agent_sessions', {
+  chatId: uuid('chat_id')
+    .primaryKey()
+    .references(() => chats.id, { onDelete: 'cascade' }),
+  state: jsonb('state').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Chat = typeof chats.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Sandbox = typeof sandboxes.$inferSelect;
