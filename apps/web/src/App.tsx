@@ -5,6 +5,7 @@ import { useChatId } from '@/hooks/use-chat-id'
 import { useChats } from '@/hooks/use-chats'
 import { useSandbox } from '@/hooks/use-sandbox'
 import { api } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 // Three panes, as in the wireframe: chats | conversation | workspace (preview + files).
 export default function App() {
@@ -12,7 +13,7 @@ export default function App() {
   const chats = useChats()
   const active = chats.chats.find((c) => c.id === chatId)
   // Status changes also refresh the sidebar, which shows each chat's sandbox state.
-  const sandbox = useSandbox(chatId, () => void chats.refresh())
+  const sandbox = useSandbox(active?.id ?? null, () => void chats.refresh())
 
   async function newChat() {
     // Defaults to the first agent/model; the composer pickers change it before the first message.
@@ -27,7 +28,13 @@ export default function App() {
   }
 
   return (
-    <div className="grid h-screen grid-cols-[260px_minmax(0,1fr)_minmax(0,1fr)] bg-background text-foreground">
+    <div
+      className={cn(
+        'grid h-screen bg-background text-foreground',
+        // The workspace pane only exists for an open chat.
+        active ? 'grid-cols-[260px_minmax(0,1fr)_minmax(0,1fr)]' : 'grid-cols-[260px_minmax(0,1fr)]',
+      )}
+    >
       <ChatSidebar
         chats={chats.chats}
         activeId={chatId}
@@ -45,25 +52,27 @@ export default function App() {
           </header>
         ) : (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Create a chat to start.
+            {chats.chats.length ? 'Select a chat or create a new one.' : 'Create a chat to start.'}
           </div>
         )}
       </main>
 
-      <section className="flex min-w-0 flex-col border-l p-3">
-        <Tabs defaultValue="preview" className="flex-1">
-          <TabsList>
-            <TabsTrigger value="preview">Preview</TabsTrigger>
-            <TabsTrigger value="files">Files</TabsTrigger>
-          </TabsList>
-          <TabsContent value="preview" className="text-sm text-muted-foreground">
-            Your app, live.
-          </TabsContent>
-          <TabsContent value="files" className="text-sm text-muted-foreground">
-            Sandbox files.
-          </TabsContent>
-        </Tabs>
-      </section>
+      {active && (
+        <section className="flex min-w-0 flex-col border-l p-3">
+          <Tabs defaultValue="preview" className="flex-1">
+            <TabsList>
+              <TabsTrigger value="preview">Preview</TabsTrigger>
+              <TabsTrigger value="files">Files</TabsTrigger>
+            </TabsList>
+            <TabsContent value="preview" className="text-sm text-muted-foreground">
+              Your app, live.
+            </TabsContent>
+            <TabsContent value="files" className="text-sm text-muted-foreground">
+              Sandbox files.
+            </TabsContent>
+          </Tabs>
+        </section>
+      )}
     </div>
   )
 }
