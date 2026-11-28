@@ -19,6 +19,8 @@
     --color-sidebar-selected: var(--sidebar-selected);
     --color-user-message: var(--user-message);
     --color-assistant-message: var(--assistant-message);
+    --color-composer-border: var(--composer-border);
+    --color-composer-focus: var(--composer-focus);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
@@ -88,6 +90,9 @@
     --sidebar-selected: #d5deea;
     --user-message: #dfe6f1;
     --assistant-message: #f6f8fb;
+    /* The composer: white with a blue-grey edge, stronger while typing (grey read as disabled). */
+    --composer-border: #c9d4e3;
+    --composer-focus: #7f97b8;
     --sidebar-ring: oklch(0.708 0 0);
 }
 

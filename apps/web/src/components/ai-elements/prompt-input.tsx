@@ -921,7 +921,9 @@ export const PromptInput = ({
         ref={formRef}
         {...props}
       >
-        <InputGroup className="overflow-hidden">{children}</InputGroup>
+        <InputGroup className="overflow-hidden border-composer-border bg-background shadow-sm has-[[data-slot=input-group-control]:focus-visible]:border-composer-focus has-[[data-slot=input-group-control]:focus-visible]:ring-composer-focus/25">
+          {children}
+        </InputGroup>
       </form>
     </>
   );
