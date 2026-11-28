@@ -6,6 +6,8 @@ export const chats = pgTable('chats', {
   title: text('title').notNull().default('New chat'),
   harness: text('harness').notNull(),
   model: text('model').notNull(),
+  // Redis id of the answer being streamed right now (null when idle); lets a refreshed page resume it.
+  activeStreamId: text('active_stream_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

@@ -13,6 +13,7 @@ import { getAgent } from '../agents/agents.js';
 import { ChatsService } from '../chats/chats.service.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 import { AgentSessions } from './agent-sessions.js';
+import { ResumableStreams } from './resumable-streams.js';
 
 const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
 
@@ -23,20 +24,26 @@ const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
 @Injectable()
 export class TurnsService {
   private readonly logger = new Logger(TurnsService.name);
-  // Chats with a turn in progress: one turn at a time per chat.
-  private readonly running = new Set<string>();
+  // Chats with a turn in progress (one at a time per chat), resolved once the turn is saved.
+  private readonly running = new Map<string, Promise<void>>();
 
   constructor(
     private readonly chats: ChatsService,
     private readonly sandboxes: SandboxService,
     private readonly agentSessions: AgentSessions,
+    private readonly streams: ResumableStreams,
   ) {}
 
   /** Starts a turn and returns its UI message stream (SSE chunks for useChat). */
   async start(chatId: string, message: UIMessage) {
     const chat = await this.chats.get(chatId);
     if (this.running.has(chatId)) throw new ConflictException('The agent is still working on the previous message');
-    this.running.add(chatId);
+    let saved!: () => void;
+    this.running.set(chatId, new Promise<void>((resolve) => (saved = resolve)));
+    const finish = () => {
+      this.running.delete(chatId);
+      saved();
+    };
 
     try {
       await this.chats.saveMessage(chatId, message);
@@ -65,16 +72,22 @@ export class TurnsService {
           try {
             if (responseMessage.parts.length > 0) await this.chats.saveMessage(chatId, responseMessage);
             if (session) await this.agentSessions.park(chatId, session);
+            await this.streams.end(chatId);
           } catch (error) {
             this.logger.error(`Saving the end of a turn in chat ${chatId} failed: ${error}`);
           } finally {
-            this.running.delete(chatId);
+            finish();
           }
         },
       });
     } catch (error) {
-      this.running.delete(chatId);
+      finish();
       throw error;
     }
+  }
+
+  /** Resolves once the chat's current turn (if any) has been saved. */
+  async saved(chatId: string) {
+    await this.running.get(chatId);
   }
 }

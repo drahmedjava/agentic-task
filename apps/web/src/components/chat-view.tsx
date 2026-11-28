@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
@@ -21,7 +21,7 @@ export function ChatView({ chatId, onTurnEnd }: { chatId: string; onTurnEnd: () 
   useEffect(() => {
     let cancelled = false
     setInitial(null)
-    api.getChat(chatId).then((chat) => !cancelled && setInitial(chat.messages))
+    api.messages(chatId).then((messages) => !cancelled && setInitial(messages))
     return () => {
       cancelled = true
     }
@@ -33,18 +33,33 @@ export function ChatView({ chatId, onTurnEnd }: { chatId: string; onTurnEnd: () 
 }
 
 function LiveChat({ chatId, initial, onTurnEnd }: { chatId: string; initial: UIMessage[]; onTurnEnd: () => void }) {
-  const { messages, sendMessage, status, error } = useChat({
+  const { messages, setMessages, sendMessage, status, error } = useChat({
     id: chatId,
     messages: initial,
+    // On mount, pick up an answer that is still streaming (e.g. after a refresh).
+    resume: true,
     transport: new DefaultChatTransport({
       api: `/api/chats/${chatId}/messages`,
       // The server loads history from the database: send only the new message.
       prepareSendMessagesRequest: ({ messages }) => ({ body: { message: messages.at(-1) } }),
+      prepareReconnectToStreamRequest: () => ({ api: `/api/chats/${chatId}/stream` }),
     }),
     onFinish: onTurnEnd,
   })
   const [text, setText] = useState('')
   const busy = status === 'submitted' || status === 'streaming'
+
+  // Loaded mid-answer, but the answer finished before the resume request reached the
+  // server: nothing to resume, and the answer is saved by now. Fetch it once.
+  const refetched = useRef(initial.at(-1)?.role !== 'user')
+  useEffect(() => {
+    if (refetched.current || status !== 'ready' || messages.at(-1)?.role !== 'user') return
+    const timer = setTimeout(() => {
+      refetched.current = true // once: a failed turn has no answer to fetch
+      void api.messages(chatId).then(setMessages)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [status, messages, chatId, setMessages])
 
   return (
     <>

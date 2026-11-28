@@ -15,6 +15,13 @@
       "when": 1795880364760,
       "tag": "0001_agent_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795880547771,
+      "tag": "0002_active_stream",
+      "breakpoints": true
     }
   ]
 }
