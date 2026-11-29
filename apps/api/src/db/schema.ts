@@ -23,6 +23,8 @@ export const messages = pgTable(
       .references(() => chats.id, { onDelete: 'cascade' }),
     role: text('role', { enum: ['user', 'assistant', 'system'] }).notNull(),
     parts: jsonb('parts').notNull(),
+    // UIMessage metadata: for replies, tokens and cost per model (turns/usage.ts).
+    metadata: jsonb('metadata'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('messages_chat_id_idx').on(t.chatId, t.createdAt)],

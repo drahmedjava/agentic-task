@@ -17,6 +17,7 @@ import { SandboxService } from '../sandbox/sandbox.service.js';
 import { AgentSessions } from './agent-sessions.js';
 import { withAttachmentsInSandbox } from './attachments.js';
 import { withHandoff } from './handoff.js';
+import { UsageMeter, type ReplyUsage } from './usage.js';
 import { ResumableStreams } from './resumable-streams.js';
 
 const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
@@ -103,6 +104,8 @@ export class TurnsService implements OnModuleInit {
             // Keys the adapters don't broker themselves (OpenRouter) go to the vault too.
             await sandbox.addRequestTransformations(credentialRules(chat.harness as HarnessId, chat.model));
             const agent = this.agents.get(chat.harness as HarnessId, chat.model);
+            // An answered question continues its reply, and its usage keeps adding up.
+            const meter = new UsageMeter(message.role === 'assistant' ? usageOf(message) : undefined);
             const opened = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
             session = opened.session;
             // A fresh session in a chat with history (e.g. after switching agent) gets a transcript.
@@ -119,9 +122,18 @@ export class TurnsService implements OnModuleInit {
               toUIMessageStream({
                 stream: result.stream,
                 onError,
-                // The turn's token usage, for cost (read by `pnpm measure`).
-                messageMetadata: ({ part }) =>
-                  part.type === 'finish' ? { model: chat.model, usage: part.totalUsage } : undefined,
+                // Tokens and cost per model, priced from our own table, sent with the reply's
+                // last chunk and saved with it (see usage.ts).
+                messageMetadata: ({ part }) => {
+                  if (part.type === 'finish-step') {
+                    meter.step(part.response.modelId || chat.model, part.usage);
+                    meter.reportCost(reportedCost(part.providerMetadata));
+                  }
+                  if (part.type !== 'finish') return undefined;
+                  // Not in the finish part's type, but Claude Code sends its cost here.
+                  meter.reportCost(reportedCost((part as { providerMetadata?: ProviderMetadata }).providerMetadata));
+                  return { usage: meter.toJSON() };
+                },
               }),
             );
           } catch (error) {
@@ -186,4 +198,14 @@ function markUnfinishedTools(message: UIMessage, reason: string): UIMessage {
       : part,
   );
   return { ...message, parts };
+}
+
+const usageOf = (message: UIMessage) => (message.metadata as { usage?: ReplyUsage } | undefined)?.usage;
+
+/** The cost a harness reports itself: Claude Code per reply, OpenCode per model call. */
+type ProviderMetadata = Record<string, Record<string, unknown>>;
+
+function reportedCost(metadata: ProviderMetadata | undefined): number | undefined {
+  const value = metadata?.['claude-code']?.costUsd ?? metadata?.opencode?.cost;
+  return typeof value === 'number' ? value : undefined;
 }

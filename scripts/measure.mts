@@ -24,44 +24,19 @@ const MODELS = (arg('models') ?? 'claude-code:claude-sonnet-5-5,opencode:openrou
 const FIRST = 'Create hello.txt containing hi, then reply with just Done.';
 const FOLLOW_UP = 'Append a second line "there" to hello.txt, then reply with just Done.';
 
-// USD per million tokens. Anthropic: platform pricing (claude-api reference, 2026-11-03);
-// cache writes are 1.25x input, Haiku's cache read is the usual 0.1x input.
-// OpenRouter: openrouter.ai/api/v1/models on 2026-11-28 (no cache-write price: input price).
-type Price = { input: number; output: number; cacheRead: number; cacheWrite: number };
-const PRICES: Record<string, Price> = {
-  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
-  'openai/gpt-6.2-sol': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-  'google/gemini-4-carbon': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 0.1875 },
-  'deepseek/deepseek-v4.1-flash': { input: 0.051, output: 0.567, cacheRead: 0.018, cacheWrite: 0.051 },
-};
-const priceOf = (model: string) => PRICES[model.replace(/^(anthropic|openrouter)\//, '')];
-
-type Usage = {
-  inputTokens?: number;
-  outputTokens?: number;
-  inputTokenDetails?: { noCacheTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number };
+// The cost of each turn comes from the API: it prices every model call with its own table
+// (apps/api/src/agents/prices.ts) and sends the result with the reply (metadata.usage).
+type ReplyUsage = {
+  models: Array<{ model: string; input: number; cacheRead: number; cacheWrite: number; output: number; cost: number | null }>;
+  cost: number;
+  reportedCost?: number;
 };
 
-/**
- * Input tokens split by price. Harnesses disagree on \`inputTokens\`: Claude Code follows the
- * AI SDK (it includes cache reads and writes), OpenCode counts only the uncached tokens
- * there (and reports noCacheTokens as 0). Tell them apart by whether the cache fits inside.
- */
-function tokensOf(usage: Usage) {
-  const read = usage.inputTokenDetails?.cacheReadTokens ?? 0;
-  const write = usage.inputTokenDetails?.cacheWriteTokens ?? 0;
-  const input = usage.inputTokens ?? 0;
-  const uncached = input >= read + write ? input - read - write : input;
-  return { uncached, read, write, input: uncached + read + write, output: usage.outputTokens ?? 0 };
-}
-
-function cost(model: string, usage: Usage) {
-  const p = priceOf(model);
-  if (!p) return NaN;
-  const t = tokensOf(usage);
-  return (t.uncached * p.input + t.read * p.cacheRead + t.write * p.cacheWrite + t.output * p.output) / 1e6;
+function tokensOf(usage: ReplyUsage) {
+  const sum = (key: 'input' | 'cacheRead' | 'cacheWrite' | 'output') => usage.models.reduce((n, m) => n + m[key], 0);
+  const read = sum('cacheRead');
+  const input = sum('input') + read + sum('cacheWrite');
+  return { input, read, output: sum('output') };
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -95,7 +70,7 @@ async function turn(chatId: string, text: string) {
     body: JSON.stringify({ message: { id: `measure-${crypto.randomUUID()}`, role: 'user', parts: [{ type: 'text', text }] } }),
   });
   let firstToken: number | undefined;
-  let usage: Usage | undefined;
+  let usage: ReplyUsage | undefined;
   let error: string | undefined;
   let buffer = '';
   const decoder = new TextDecoder();
@@ -115,7 +90,8 @@ async function turn(chatId: string, text: string) {
     }
   }
   if (error) throw new Error(`Turn failed: ${error}`);
-  return { firstToken: firstToken ?? NaN, total: performance.now() - t0, usage: usage ?? {} };
+  if (!usage) throw new Error('The reply carried no usage');
+  return { firstToken: firstToken ?? NaN, total: performance.now() - t0, usage };
 }
 
 // ---- run -----------------------------------------------------------------------
@@ -132,7 +108,7 @@ for (const { harness, model } of MODELS) {
       const turns = [];
       for (const prompt of [FIRST, FOLLOW_UP]) {
         const t = await turn(chat.id, prompt);
-        turns.push({ ...t, cost: cost(model, t.usage) });
+        turns.push({ ...t, cost: t.usage.cost });
       }
       samples.push({ sandbox, turns });
       const [a, b] = turns;
@@ -196,8 +172,8 @@ ${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}
 - **Sandbox start**: a new chat's sandbox, cold (new container on the per-chat volumes, plus its egress sidecar and credential proxy), from \`POST /api/chats/:id/sandbox\` until \`GET\` reports \`ready\` (polled every 50 ms). In the UI this happens when the chat is opened, while the user types. Before keys were brokered outside the sandbox (no sidecar) it was 0.6 s; time to first token didn't change measurably.
 - **TTFT** (time to first token): from sending the message to the first thing the model streams (text, reasoning, or the start of a tool call). The **first turn** includes starting the agent session in the sandbox (the harness bridge and the agent CLI); the **follow-up** resumes that session.
 - **Turn time**: until the stream ends. The task is the same small one every time (create a file: one tool call, a one-word answer), so it compares setups; it is not a benchmark of the models.
-- **Cost per turn**: the turn's token usage as the harness reports it (\`messageMetadata\` on the stream's \`finish\` chunk), priced with the table in \`scripts/measure.ts\`: Anthropic list prices; OpenRouter's prices from its model list on 2026-11-28. Uncached input, cache reads, cache writes and output are priced separately. Most of the input is the agent's own system prompt and tool definitions, which the providers cache after the first call.
-  The two harnesses report input tokens differently (Claude Code includes cached tokens in \`inputTokens\`, OpenCode doesn't); the script normalizes both before pricing.
+- **Cost per turn**: what the app itself shows for the reply: every model call's tokens (as the harness reports them), priced by the API with its own table (\`apps/api/src/agents/prices.ts\`: Anthropic list prices; OpenRouter's prices from its model list on 2026-11-28). Uncached input, cache reads, cache writes and output are priced separately. Most of the input is the agent's own system prompt and tool definitions, which the providers cache after the first call.
+  The harnesses report input tokens differently (Claude Code includes cached tokens in \`inputTokens\`, OpenCode sometimes doesn't); the API normalizes them before pricing.
 - **Cold cache**: these runs found the providers' prompt cache warm (100% cache reads). When it has expired (5 minutes without a call), the first turn *writes* the agent's prompt (~37k tokens for Claude Code) to the cache instead: in an earlier run that turn cost $0.049 instead of $0.0045 on Sonnet 5.5. After that, turns cost about the same as a follow-up.
 - **Limits**: one machine, few runs, so these are indications, not percentiles. Calls the harness makes outside the turn's reported usage (if any) aren't counted.
 `;
