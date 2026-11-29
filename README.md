@@ -1,26 +1,36 @@
 # Agent Workspace
 
-A chat UI for real coding agents. Each chat gets its own sandbox (an OpenSandbox container) where an agent (Claude Code or OpenCode) builds an app. You watch it work: text, reasoning and tool calls stream in, and the app's dev server shows live next to the chat.
+A chat UI for real coding agents. Each chat gets its own sandbox (an OpenSandbox container) where an agent (Claude Code, OpenCode or Pi) builds an app. You watch it work: text, reasoning and tool calls stream in, and the app's dev server shows live next to the chat.
 
-Stack: React + Vite + shadcn/ui + AI Elements + `useChat` · NestJS · AI SDK v7 + `@ai-sdk/harness` (Claude Code, OpenCode) · OpenSandbox (Docker runtime) · Postgres · Redis.
+Stack: React + Vite + shadcn/ui + AI Elements + `useChat` · NestJS · AI SDK v7 + `@ai-sdk/harness` (Claude Code, OpenCode, Pi) · OpenSandbox (Docker runtime) · Postgres · Redis.
 
 ## Setup (under 10 minutes)
 
-You need **Docker**, **Node 24** and **pnpm 12** (`corepack enable`), plus an **Anthropic API key**. An **OpenRouter key** is optional and adds GPT, Gemini and DeepSeek via OpenCode.
+Tested on Linux (Ubuntu). Nothing gets installed on your machine for you; you need:
+
+| Prerequisite | How to get it |
+|---|---|
+| **Docker Engine** with the **Compose v2** plugin | [Install Docker Engine](https://docs.docker.com/engine/install/) (Compose comes with it), then let your user run it without sudo: `sudo usermod -aG docker $USER` and log in again |
+| **Node 24** | [nodejs.org](https://nodejs.org/en/download), or `nvm install 24` |
+| **pnpm 12** | `corepack enable` (corepack ships with Node 24 and provides the exact version `package.json` pins) |
+| An **Anthropic API key** | [console.anthropic.com](https://console.anthropic.com/). An **OpenRouter key** is optional and adds GPT, Gemini and DeepSeek. |
+| About 5 GB free disk, and ports 3000, 5173, 5432, 6379 and 8090 free | |
 
 ```sh
 git clone <this repo> agent-workspace && cd agent-workspace
-pnpm install
 cp .env.example .env        # then put your key(s) in .env
+sh scripts/check-setup.sh   # checks all of the above; says how to fix what's missing
+pnpm install
 pnpm start
 ```
 
 Open http://localhost:5173.
 
-`pnpm start` runs three steps:
-1. starts Postgres, Redis and the OpenSandbox server (`docker compose up -d --wait`);
-2. gets the sandbox image `drahmedjava/agent-workspace-sandbox:3`: it uses a local copy, otherwise pulls it from Docker Hub, otherwise builds it;
-3. runs the API on :3000 and the web app on :5173 (`pnpm dev`).
+`pnpm start` runs four steps:
+1. checks the setup again (`scripts/check-setup.sh`) and stops with the fix if something is missing;
+2. starts Postgres, Redis and the OpenSandbox server (`docker compose up -d --wait`);
+3. gets the sandbox image `drahmedjava/agent-workspace-sandbox:3`: it uses a local copy, otherwise pulls it from Docker Hub, otherwise builds it;
+4. runs the API on :3000 and the web app on :5173 (`pnpm dev`).
 
 Pulling the image (about 430 MB compressed) is the slow part of a first start. The published image is x86-64; on another architecture, such as an ARM Mac, the pull fails and the image is built locally instead, which takes about 6 minutes. After the first start, `pnpm dev` alone is enough.
 
@@ -29,6 +39,7 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 | Command | What it does |
 |---|---|
 | `pnpm start` | Everything, as above |
+| `sh scripts/check-setup.sh` | Checks the prerequisites, `.env` and free ports; installs nothing |
 | `pnpm dev` | API + web (infra and image already up) |
 | `pnpm sandbox:image` | Builds the sandbox image locally |
 | `pnpm sandbox:push` | Builds it and pushes it to Docker Hub (`docker login` first). Bump the tag in `scripts/sandbox-image.sh` and `apps/api/src/config.ts` when the image changes. |
