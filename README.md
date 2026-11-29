@@ -32,7 +32,7 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 | `pnpm dev` | API + web (infra and image already up) |
 | `pnpm sandbox:image` | Builds the sandbox image locally |
 | `pnpm sandbox:push` | Builds it and pushes it to Docker Hub (`docker login` first). Bump the tag in `scripts/sandbox-image.sh` and `apps/api/src/config.ts` when the image changes. |
-| `pnpm test` | 31 tests (needs the infra and internet access; no model calls) |
+| `pnpm test` | 33 tests (needs the infra and internet access; no model calls) |
 | `pnpm measure` | Real turns through the running app → [docs/NUMBERS.md](docs/NUMBERS.md) (costs a few cents) |
 | `pnpm clean:volumes` | Removes Docker volumes left by deleted chats |
 
@@ -95,6 +95,7 @@ Where to look:
 - 🔐 **Keys never enter the sandbox: done.** The sandbox only gets placeholder keys; OpenSandbox's Credential Vault, in an egress sidecar outside the container, swaps in the real ones as requests leave. Outbound traffic is denied except for model APIs, npm, PyPI and GitHub. The brief's target holds: the agent's own `env`, and a scan of every process and file in the sandbox, show no real key.
 - 🔀 **More agents and models: done.** Three harnesses (Claude Code, OpenCode, Pi) with 3 to 6 models each. Switching agent or model mid-project keeps the sandbox and all its files; the new agent starts with a transcript of the chat (tested: OpenCode read the file Pi wrote and knew the chat's first request).
 - 💸 **Tokens and cost: done.** Under each reply: `◎ 37k tokens · $0.005`; hovering shows "Usage for this reply" as in the brief's wireframe (per model: in, cache read/write, out, $; then the context used). The chat's running total is in the header. Prices come from our own table, checked against Anthropic's price list by unit tests.
+- ⏱ **"Worked for 1m 12s": done.** Left of the tokens and cost under each reply, as in the wireframe. It counts up live while the agent works (a refresh keeps the right time, as it counts from the turn's start on the server). Stopped and failed turns keep the time worked; a reply continued after a question adds to it, and the wait for the answer doesn't count. Tested with the fake agent.
 
 ## Numbers
 

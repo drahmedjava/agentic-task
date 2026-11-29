@@ -12,6 +12,7 @@ Mechanics and measurements are in [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md).
 - **OpenRouter through OpenCode's own provider,** since the adapter only forwards keys it knows. Each sandbox gets only the key its model needs.
 - **Keys never enter the sandbox; egress is deny-by-default.** The sandbox holds placeholders. Our session hands the real keys to OpenSandbox's Credential Vault, in an egress sidecar outside the container, which swaps them in as requests leave and enforces an allowlist (model APIs, npm, PyPI, GitHub) on DNS and IP. Tested: the agent's `env` and a scan of every file and process find no key. *Cost:* sandbox start 0.6 s → ~5 s. *Gap:* the sidecar's two DNS servers stay reachable by IP.
 - **Tokens and cost priced by us, per model.** Each model call is priced from `agents/prices.ts` and summed per model, with the context used; unit tests check it against the price list. The harnesses' own figures aren't used: Claude Code's is a session running total, OpenCode uses its own catalogue.
+- **Time worked is measured on the server,** from the request to the turn's end, sandbox start included; the UI counts up from that start, so it survives a refresh. A paused question's wait isn't counted.
 - **Preview loads the sandbox's published port directly.** No proxy, so assets and hot reload just work. *Limit:* only on the Docker machine.
 - **Files tab reads on demand,** refreshing when a turn ends. **Attachments** go into the sandbox; images also go to the model (10 MB per file).
 - **Smaller calls:** ESM NestJS (the AI SDK is ESM-only); Drizzle with migrations on startup; sandboxes run as unprivileged `node` with 2 CPUs and 4 GiB; everything binds to `127.0.0.1`.
@@ -19,7 +20,7 @@ Mechanics and measurements are in [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md).
 ## What I cut
 
 - **Login.** A single-user local tool; loopback binding is the mitigation.
-- **Broad unit and UI tests.** 31 tests cover persistence and every turn-loop edge case over real HTTP, Postgres and Redis with a scripted fake agent: no model calls, 8 s. The UI is checked by hand against `docs/PLAN.md`.
+- **Broad unit and UI tests.** 33 tests cover persistence and every turn-loop edge case over real HTTP, Postgres and Redis with a scripted fake agent: no model calls, 8 s. The UI is checked by hand against `docs/PLAN.md`.
 - **Deleting a chat's volumes.** OpenSandbox has no API for it; `pnpm clean:volumes` removes leftovers.
 
 ## With another week
