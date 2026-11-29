@@ -43,7 +43,7 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 | `pnpm dev` | API + web (infra and image already up) |
 | `pnpm sandbox:image` | Builds the sandbox image locally |
 | `pnpm sandbox:push` | Builds it and pushes it to Docker Hub (`docker login` first). Bump the tag in `scripts/sandbox-image.sh` and `apps/api/src/config.ts` when the image changes. |
-| `pnpm test` | 34 tests (needs the infra and internet access; no model calls) |
+| `pnpm test` | 35 tests (needs the infra and internet access; no model calls) |
 | `pnpm measure` | Real turns through the running app → [docs/NUMBERS.md](docs/NUMBERS.md) (costs a few cents) |
 | `pnpm clean:volumes` | Removes Docker volumes left by deleted chats |
 

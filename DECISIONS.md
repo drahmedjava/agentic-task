@@ -4,7 +4,7 @@ Mechanics and measurements are in [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md).
 
 ## Trade-offs
 
-- **State lives outside the container.** Each chat has its own volumes for `/workspace` and `/home/node` (the agent's session). OpenSandbox can't restart an exited container, so a dead sandbox is replaced once, automatically, on the same volumes; the agent's `start-server.sh` brings the preview back in about 2 s. A second failure shows Restart, never a loop. Volumes sit behind a `ChatStorage` interface.
+- **State lives outside the container.** Each chat has its own volumes for `/workspace` and `/home/node` (the agent's session). OpenSandbox can't restart an exited container, so a dead sandbox is replaced once, automatically, on the same volumes; the agent's `start-server.sh` brings the preview back in about 2 s. A second failure shows Restart, never a loop. After a restart, chats whose container is gone show "stopped" and start again when opened. Volumes sit behind a `ChatStorage` interface.
 - **Pre-installed harness bridges.** A new chat's first answer drops from 85–103 s (a `pnpm install` in the sandbox) to 3 s. The files come from the pinned packages, so an upgrade can only make it slow, never break it.
 - **Answers saved at every step, streamed through Redis.** A refresh replays and follows the stream; a crash loses at most the current step. On restart, interrupted turns are closed and cut-off tools marked; the orphaned turn stops after 60 s. *Limit:* single API instance.
 - **Agent questions are host-answered tool calls.** The turn pauses with the question saved and the session parked; the answer continues the same message, even after a refresh or restart.
@@ -20,7 +20,7 @@ Mechanics and measurements are in [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md).
 ## What I cut
 
 - **Login.** A single-user local tool; loopback binding is the mitigation.
-- **Broad unit and UI tests.** 34 tests cover persistence and every turn-loop edge case over real HTTP, Postgres and Redis with a scripted fake agent: no model calls, 8 s. The UI is checked by hand against `docs/PLAN.md`.
+- **Broad unit and UI tests.** 35 tests cover persistence and every turn-loop edge case over real HTTP, Postgres and Redis with a scripted fake agent: no model calls, 8 s. The UI is checked by hand against `docs/PLAN.md`.
 - **Deleting a chat's volumes.** OpenSandbox has no API for it; `pnpm clean:volumes` removes leftovers.
 
 ## With another week
