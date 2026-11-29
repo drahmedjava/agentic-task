@@ -20,7 +20,7 @@ Mechanics and measurements are in [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md).
 ## What I cut
 
 - **Login.** A single-user local tool; loopback binding is the mitigation.
-- **Broad unit and UI tests.** 33 tests cover persistence and every turn-loop edge case over real HTTP, Postgres and Redis with a scripted fake agent: no model calls, 8 s. The UI is checked by hand against `docs/PLAN.md`.
+- **Broad unit and UI tests.** 34 tests cover persistence and every turn-loop edge case over real HTTP, Postgres and Redis with a scripted fake agent: no model calls, 8 s. The UI is checked by hand against `docs/PLAN.md`.
 - **Deleting a chat's volumes.** OpenSandbox has no API for it; `pnpm clean:volumes` removes leftovers.
 
 ## With another week
