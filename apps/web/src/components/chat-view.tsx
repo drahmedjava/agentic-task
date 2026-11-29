@@ -14,6 +14,7 @@ import {
 import { AddAttachmentButton, ComposerAttachments, MAX_FILE_SIZE, MAX_FILES, MessageAttachments } from '@/components/message-attachments'
 import { MessagePart } from '@/components/message-parts'
 import { AgentPicker } from '@/components/agent-picker'
+import { ReplyUsageBadge, usageOf } from '@/components/reply-usage'
 import { SwitchDivider } from '@/components/switch-divider'
 import { api, type Agent, type ChatSummary } from '@/lib/api'
 
@@ -23,6 +24,8 @@ type ChatViewProps = {
   agents: Agent[]
   onAgentChange: (harness: string, model: string) => Promise<void>
   onTurnEnd: () => void
+  /** The chat's running cost, summed over its replies, for the header. */
+  onCostChange: (dollars: number) => void
 }
 
 export function ChatView({ chat, ...props }: ChatViewProps) {
@@ -43,7 +46,7 @@ export function ChatView({ chat, ...props }: ChatViewProps) {
   return <LiveChat key={chatId} chat={chat} initial={initial} {...props} />
 }
 
-function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd }: ChatViewProps & { initial: UIMessage[] }) {
+function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd, onCostChange }: ChatViewProps & { initial: UIMessage[] }) {
   const chatId = chat.id
   const { messages, setMessages, sendMessage, addToolOutput, status, error } = useChat({
     id: chatId,
@@ -66,6 +69,8 @@ function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd }: ChatViewP
   const setMessagesRef = useRef<(messages: UIMessage[]) => void>(() => {})
   setMessagesRef.current = setMessages
   const [text, setText] = useState('')
+  const chatCost = messages.reduce((sum, m) => sum + (usageOf(m)?.cost ?? 0), 0)
+  useEffect(() => onCostChange(chatCost), [chatCost, onCostChange])
   const [attachError, setAttachError] = useState<string | null>(null)
   const busy = status === 'submitted' || status === 'streaming'
   // The paused turn must be continued by answering; a new message can't start another one.
@@ -111,6 +116,7 @@ function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd }: ChatViewP
                       }
                     />
                   ))}
+                  {message.role === 'assistant' && usageOf(message) && <ReplyUsageBadge usage={usageOf(message)!} />}
                 </MessageContent>
               </Message>
             ),

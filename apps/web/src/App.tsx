@@ -3,6 +3,7 @@ import { ChatSidebar } from '@/components/chat-sidebar'
 import { ChatView } from '@/components/chat-view'
 import { SandboxBadge } from '@/components/sandbox-badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { dollars } from '@/components/reply-usage'
 import { WorkspacePreview } from '@/components/workspace-preview'
 import { WorkspaceFiles } from '@/components/workspace-files'
 import { useChatId } from '@/hooks/use-chat-id'
@@ -20,6 +21,7 @@ export default function App() {
   const sandbox = useSandbox(active?.id ?? null, () => void chats.refresh())
   // Bumped when a turn ends, so the Files tab reloads what the agent may have changed.
   const [turnsEnded, setTurnsEnded] = useState(0)
+  const [chatCost, setChatCost] = useState(0)
   const [agents, setAgents] = useState<Agent[]>([])
   useEffect(() => void api.agents().then(setAgents), [])
   const ready = sandbox.state?.status === 'ready'
@@ -59,12 +61,20 @@ export default function App() {
           <>
             <header className="flex items-center justify-between gap-2 border-b px-4 py-2">
               <h1 className="truncate text-sm font-medium">{active.title}</h1>
-              <SandboxBadge state={sandbox.state} onRestart={sandbox.restart} />
+              <div className="flex items-center gap-3">
+                {chatCost > 0 && (
+                  <span className="text-xs text-muted-foreground tabular-nums" title="Running total for this chat">
+                    {dollars(chatCost)} this chat
+                  </span>
+                )}
+                <SandboxBadge state={sandbox.state} onRestart={sandbox.restart} />
+              </div>
             </header>
             <ChatView
               chat={active}
               agents={agents}
               onAgentChange={(harness, model) => chats.update(active.id, { harness, model })}
+              onCostChange={setChatCost}
               onTurnEnd={() => {
                 void chats.refresh()
                 setTurnsEnded((n) => n + 1)
