@@ -3,6 +3,7 @@ import type { HarnessV1RequestTransformation } from '@ai-sdk/harness';
 import { HarnessAgent } from '@ai-sdk/harness/agent';
 import { createClaudeCode } from '@ai-sdk/harness-claude-code';
 import { createOpenCode } from '@ai-sdk/harness-opencode';
+import { createPi } from '@ai-sdk/harness-pi';
 import { config } from '../config.js';
 import { BRIDGE_PORT, SANDBOX_DESCRIPTION } from '../sandbox/opensandbox-session.js';
 import { CATALOG, type HarnessId } from './catalog.js';
@@ -35,6 +36,8 @@ const harnesses = {
           },
         })
       : createOpenCode(common),
+  // In-process: no bridge, no port. Keys stay in the API process.
+  pi: () => createPi(),
 } satisfies Record<HarnessId, (model: string) => unknown>;
 
 /** What OpenCode sends to OpenRouter instead of the key; swapped outside the sandbox. */

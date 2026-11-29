@@ -21,6 +21,16 @@ export const CATALOG = {
       { id: 'openrouter/deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (OpenRouter)' },
     ],
   },
+  // Pi runs its agent loop in the API process and uses the sandbox only for files and
+  // shell, so model calls (and keys) never touch the sandbox. Model ids: "<provider>/<model>".
+  pi: {
+    label: 'Pi',
+    models: [
+      { id: 'anthropic/claude-sonnet-5-5', label: 'Sonnet 5.5' },
+      { id: 'anthropic/claude-opus-5-5', label: 'Opus 5.5' },
+      { id: 'anthropic/claude-haiku-5-5', label: 'Haiku 5.5' },
+    ],
+  },
 } as const satisfies Record<string, { label: string; models: readonly { id: string; label: string }[] }>;
 
 export type HarnessId = keyof typeof CATALOG;
