@@ -29,10 +29,10 @@ Open http://localhost:5173.
 `pnpm start` runs four steps:
 1. checks the setup again (`scripts/check-setup.sh`) and stops with the fix if something is missing;
 2. starts Postgres, Redis and the OpenSandbox server (`docker compose up -d --wait`);
-3. gets the sandbox image `drahmedjava/agent-workspace-sandbox:3`: it uses a local copy, otherwise pulls it from Docker Hub, otherwise builds it;
+3. gets the images every sandbox needs, so the first chat doesn't wait for downloads: OpenSandbox's execd and egress images (versions from `infra/opensandbox.toml`) are pulled if missing, and the sandbox image `drahmedjava/agent-workspace-sandbox:3` is used from a local copy, otherwise pulled from Docker Hub, otherwise built;
 4. runs the API on :3000 and the web app on :5173 (`pnpm dev`).
 
-Pulling the image (about 430 MB compressed) is the slow part of a first start. The published image is x86-64; on another architecture, such as an ARM Mac, the pull fails and the image is built locally instead, which takes about 6 minutes. After the first start, `pnpm dev` alone is enough.
+Pulling the images (about 430 MB compressed for the sandbox image) is the slow part of a first start. The published image is x86-64; on another architecture, such as an ARM Mac, the pull fails and the image is built locally instead, which takes about 6 minutes. After the first start, `pnpm dev` alone is enough.
 
 Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from outside this machine. Keys stay in `.env` (git-ignored), are never baked into an image, and never enter a sandbox (see below). The OpenSandbox server runs on Docker's host network; this setup is tested on Linux.
 
