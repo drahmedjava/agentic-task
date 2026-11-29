@@ -11,7 +11,7 @@ Tested on Linux (Ubuntu). Nothing gets installed on your machine for you; you ne
 | Prerequisite | How to get it |
 |---|---|
 | **Docker Engine** with the **Compose v2** plugin | [Install Docker Engine](https://docs.docker.com/engine/install/) (Compose comes with it), then let your user run it without sudo: `sudo usermod -aG docker $USER` and log in again |
-| **Node 24** | [nodejs.org](https://nodejs.org/en/download), or `nvm install 24` |
+| **Node 24** | [nodejs.org](https://nodejs.org/en/download), or `nvm install 24`, `nvm alias default 24`, `nvm use default` |
 | **pnpm 12** | `corepack enable` (corepack ships with Node 24 and provides the exact version `package.json` pins) |
 | An **Anthropic API key** | [console.anthropic.com](https://console.anthropic.com/). An **OpenRouter key** is optional and adds GPT, Gemini and DeepSeek. |
 | About 5 GB free disk, and ports 3000, 5173, 5432, 6379 and 8090 free | |
