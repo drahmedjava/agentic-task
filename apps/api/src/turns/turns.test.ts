@@ -58,7 +58,50 @@ test("a reply's tokens and cost are priced per model and saved with it", async (
       cost: 12 / 1e6,
       context: { used: 1, limit: 1_000_000 },
     },
+    worked: { ms: expect.any(Number), since: null },
   });
+});
+
+test('the time worked counts up while the agent works, and is saved when it stops', async () => {
+  agents.script = async function* () {
+    await sleep(300);
+    yield* step(text('Done'));
+    yield finish();
+  };
+  const sse = await api.send(chatId, userMessage('Go'));
+  // The UI counts up live from the turn's start, then shows the total.
+  expect(sse).toMatch(/"worked":\{"ms":0,"since":\d+\}/);
+  const { worked } = (await history()).at(-1)!.metadata as { worked: { ms: number; since: null } };
+  expect(worked.since).toBeNull();
+  expect(worked.ms).toBeGreaterThanOrEqual(300);
+  expect(worked.ms).toBeLessThan(2000);
+});
+
+test('an answered question keeps adding to the same reply, but waiting for it does not count as time worked', async () => {
+  agents.script = async function* () {
+    await sleep(200);
+    yield* step([toolCall('askUserQuestions', { questions: [{ id: 'db', question: 'Which storage?' }] }, 'q')], 'tool-calls');
+    yield finish();
+  };
+  await api.send(chatId, userMessage('Build a todo app'));
+  const asked = (await history()).at(-1)!;
+  const before = (asked.metadata as any).worked.ms;
+  expect(before).toBeGreaterThanOrEqual(200);
+
+  await sleep(500); // the user takes their time to answer
+  agents.script = async function* () {
+    await sleep(200);
+    yield* step(text('Using SQLite.'));
+    yield finish();
+  };
+  const parts = asked.parts.map((p: any) => (p.toolCallId === 'q' ? { ...p, state: 'output-available', output: { answers: [] } } : p));
+  await api.send(chatId, { ...asked, parts });
+
+  const { worked, usage } = (await history()).at(-1)!.metadata as any;
+  expect(usage.models[0].input).toBe(2); // one fake input token per turn, in one reply
+  const after = worked.ms;
+  expect(after - before).toBeGreaterThanOrEqual(200); // the second stretch counts…
+  expect(after - before).toBeLessThan(500); // …the wait doesn't
 });
 
 test('only one turn runs at a time per chat', async () => {
@@ -86,7 +129,9 @@ test('Stop mid-tool-call ends the turn and keeps the partial answer', async () =
   expect((await api.call('POST', `/chats/${chatId}/stop`)).status).toBe(204);
   await answer;
 
-  const parts = await lastParts();
+  const reply = (await history()).at(-1)!;
+  expect((reply.metadata as any).worked).toEqual({ ms: expect.any(Number), since: null }); // stopped: still counted
+  const parts = reply.parts as Array<Record<string, any>>;
   expect(parts).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ type: 'text', text: 'Starting the server' }),
@@ -189,5 +234,6 @@ test('a sandbox dying mid-turn ends the turn with a clear error and marks the cu
   expect(sse).toContain('its sandbox stopped');
   expect(await lastParts()).toEqual(
     expect.arrayContaining([expect.objectContaining({ toolCallId: 'dead', state: 'output-error', errorText: 'Interrupted' })]),
-  );
+  );  // Failed: the time worked until then is still saved.
+  expect(((await history()).at(-1)!.metadata as any).worked).toEqual({ ms: expect.any(Number), since: null });
 });

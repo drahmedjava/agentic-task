@@ -24,10 +24,16 @@ export class FakeAgents {
     return {
       createSession: async () => ({ detach: async () => ({ fake: true }) }),
       stream: async ({ messages, abortSignal }: { messages: ModelMessage[]; abortSignal?: AbortSignal }) => ({
-        stream: toStream(this.script({ messages, abortSignal })),
+        stream: toStream(started(this.script({ messages, abortSignal }))),
       }),
     } as unknown as ReturnType<Agents['get']>;
   }
+}
+
+/** Harness streams open with a start part, as the real ones do. */
+async function* started(parts: AsyncIterable<Part>): AsyncIterable<Part> {
+  yield { type: 'start' } as Part;
+  yield* parts;
 }
 
 function toStream<T>(parts: AsyncIterable<T>): ReadableStream<T> {

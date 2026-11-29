@@ -15,6 +15,7 @@ import { AddAttachmentButton, ComposerAttachments, MAX_FILE_SIZE, MAX_FILES, Mes
 import { MessagePart } from '@/components/message-parts'
 import { AgentPicker } from '@/components/agent-picker'
 import { ReplyUsageBadge, usageOf } from '@/components/reply-usage'
+import { WorkedFor, workedOf } from '@/components/worked-for'
 import { SwitchDivider } from '@/components/switch-divider'
 import { api, type Agent, type ChatSummary } from '@/lib/api'
 
@@ -116,7 +117,13 @@ function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd, onCostChang
                       }
                     />
                   ))}
-                  {message.role === 'assistant' && usageOf(message) && <ReplyUsageBadge usage={usageOf(message)!} />}
+                  {message.role === 'assistant' && (workedOf(message) || usageOf(message)) && (
+                    // As in the brief's wireframe: time worked on the left, tokens and cost on the right.
+                    <div className="mt-1 flex items-center gap-6 border-t pt-2">
+                      {workedOf(message) && <WorkedFor worked={workedOf(message)!} live={busy && i === messages.length - 1} />}
+                      {usageOf(message) && <ReplyUsageBadge usage={usageOf(message)!} />}
+                    </div>
+                  )}
                 </MessageContent>
               </Message>
             ),

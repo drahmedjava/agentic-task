@@ -19,6 +19,7 @@ import { withAttachmentsInSandbox } from './attachments.js';
 import { withHandoff } from './handoff.js';
 import { UsageMeter, type ReplyUsage } from './usage.js';
 import { ResumableStreams } from './resumable-streams.js';
+import { WorkClock, withWorked, workedOf } from './worked.js';
 
 const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
 
@@ -64,7 +65,8 @@ export class TurnsService implements OnModuleInit {
    */
   async start(chatId: string, message: UIMessage) {
     const chat = await this.chats.get(chatId);
-    if (message.role === 'assistant') await this.assertIsLatest(chatId, message);
+    // An answer keeps the reply's saved metadata (usage, time worked), never the client's.
+    if (message.role === 'assistant') message = { ...message, metadata: (await this.assertIsLatest(chatId, message)).metadata };
     if (this.running.has(chatId)) throw new ConflictException('The agent is still working on the previous message');
     let saved!: () => void;
     const abort = new AbortController();
@@ -73,6 +75,9 @@ export class TurnsService implements OnModuleInit {
       this.running.delete(chatId);
       saved();
     };
+
+    // An answered question continues its reply, and the time it worked keeps adding up.
+    const clock = new WorkClock(message.role === 'assistant' ? workedOf(message)?.ms : 0);
 
     try {
       await this.chats.saveMessage(chatId, message);
@@ -122,17 +127,22 @@ export class TurnsService implements OnModuleInit {
               toUIMessageStream({
                 stream: result.stream,
                 onError,
-                // Tokens and cost per model, priced from our own table, sent with the reply's
-                // last chunk and saved with it (see usage.ts).
+                // Tokens and cost per model, priced from our own table, and the time worked:
+                // sent with the reply's last chunk and saved with it (usage.ts, worked.ts).
                 messageMetadata: ({ part }) => {
+                  // The UI counts up from when the turn started (starting the sandbox included).
+                  // Sent with the start chunk: a chunk before it would open a second message.
+                  if (part.type === 'start') return { worked: clock.running() };
                   if (part.type === 'finish-step') {
                     meter.step(part.response.modelId || chat.model, part.usage);
                     meter.reportCost(reportedCost(part.providerMetadata));
                   }
+                  // Stopped or failed: the time worked still counts.
+                  if (part.type === 'abort' || part.type === 'error') return { worked: clock.stopped() };
                   if (part.type !== 'finish') return undefined;
                   // Not in the finish part's type, but Claude Code sends its cost here.
                   meter.reportCost(reportedCost((part as { providerMetadata?: ProviderMetadata }).providerMetadata));
-                  return { usage: meter.toJSON() };
+                  return { usage: meter.toJSON(), worked: clock.stopped() };
                 },
               }),
             );
@@ -142,11 +152,11 @@ export class TurnsService implements OnModuleInit {
         },
         // Save the answer so far after every step (each model call, e.g. around tool calls),
         // so a backend crash mid-answer loses at most the step in progress.
-        onStepEnd: ({ responseMessage }) => save(responseMessage),
+        onStepEnd: ({ responseMessage }) => save(withWorked(responseMessage, clock)),
         onEnd: async ({ responseMessage, isAborted }) => {
           try {
             // Normally every tool call has its result by now; one that doesn't was cut off.
-            const answer = markUnfinishedTools(responseMessage, isAborted ? 'Stopped by the user' : 'Interrupted');
+            const answer = withWorked(markUnfinishedTools(responseMessage, isAborted ? 'Stopped by the user' : 'Interrupted'), clock);
             await save(answer);
             if (session) await this.agentSessions.park(chatId, session);
             await this.streams.end(chatId);
@@ -169,6 +179,7 @@ export class TurnsService implements OnModuleInit {
     if (latest?.id !== message.id || latest.role !== 'assistant') {
       throw new BadRequestException('Only the latest assistant message can be answered');
     }
+    return latest;
   }
 
   /** Resolves once the chat's current turn (if any) has been saved. */
