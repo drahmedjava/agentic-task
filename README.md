@@ -32,7 +32,7 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 | `pnpm dev` | API + web (infra and image already up) |
 | `pnpm sandbox:image` | Builds the sandbox image locally |
 | `pnpm sandbox:push` | Builds it and pushes it to Docker Hub (`docker login` first). Bump the tag in `scripts/sandbox-image.sh` and `apps/api/src/config.ts` when the image changes. |
-| `pnpm test` | 24 integration tests (needs the infra and internet access; no model calls) |
+| `pnpm test` | 31 tests (needs the infra and internet access; no model calls) |
 | `pnpm measure` | Real turns through the running app → [docs/NUMBERS.md](docs/NUMBERS.md) (costs a few cents) |
 | `pnpm clean:volumes` | Removes Docker volumes left by deleted chats |
 
@@ -94,7 +94,7 @@ Where to look:
 
 - 🔐 **Keys never enter the sandbox: done.** The sandbox only gets placeholder keys; OpenSandbox's Credential Vault, in an egress sidecar outside the container, swaps in the real ones as requests leave. Outbound traffic is denied except for model APIs, npm, PyPI and GitHub. The brief's target holds: the agent's own `env`, and a scan of every process and file in the sandbox, show no real key.
 - 🔀 **More agents and models: done.** Three harnesses (Claude Code, OpenCode, Pi) with 3 to 6 models each. Switching agent or model mid-project keeps the sandbox and all its files; the new agent starts with a transcript of the chat (tested: OpenCode read the file Pi wrote and knew the chat's first request).
-- 💸 Tokens and cost: after that.
+- 💸 **Tokens and cost: done.** Under each reply: `◎ 37k tokens · $0.005`; hovering shows "Usage for this reply" as in the brief's wireframe (per model: in, cache read/write, out, $; then the context used). The chat's running total is in the header. Prices come from our own table, checked against Anthropic's price list by unit tests.
 
 ## Numbers
 
@@ -102,8 +102,8 @@ From [docs/NUMBERS.md](docs/NUMBERS.md) (`pnpm measure`, medians):
 
 | | Sandbox start | First token, first turn | First token, follow-up | Cost per turn |
 |---|---|---|---|---|
-| Claude Code · Sonnet 5.5 | 5.6 s | 7.3 s | 4.9 s | ~$0.0045 with a warm cache (~$0.05 cold) |
-| OpenCode · DeepSeek V4.1 Flash | 5.6 s | 6.7 s | 5.9 s | ~$0.0004 |
+| Claude Code · Sonnet 5.5 | 5.4 s | 6.9 s | 3.5 s | ~$0.0045 with a warm cache (~$0.05 cold) |
+| OpenCode · DeepSeek V4.1 Flash | 5.2 s | 5.8 s | 1.4 s | ~$0.0004 |
 
 Sandbox start includes the egress sidecar and credential proxy that keep keys out of the sandbox; without them it was 0.6 s. How each number is measured is in that file.
 

@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { UIMessage } from 'ai';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
-import { aborted, sleep, startTestApp, step, text, toolCall, toolResult, type FakeAgents } from '../../test/test-app.js';
+import { aborted, finish, sleep, startTestApp, step, text, toolCall, toolResult, type FakeAgents } from '../../test/test-app.js';
 import { DB } from '../db/db.module.js';
 import { chats, messages } from '../db/schema.js';
 import { TurnsService } from './turns.service.js';
@@ -41,6 +41,24 @@ test('a turn streams the answer and saves both messages', async () => {
       expect.objectContaining({ type: 'text', text: 'Built it.' }),
     ]),
   );
+});
+
+test("a reply's tokens and cost are priced per model and saved with it", async () => {
+  agents.script = async function* () {
+    yield* step(text('Hi')); // the fake step reports 1 input and 1 output token, model: the chat's
+    yield finish();
+  };
+  const sse = await api.send(chatId, userMessage('Hello'));
+  expect(sse).toContain('"messageMetadata"');
+  const reply = (await history()).at(-1)!;
+  // Sonnet 5.5: 1 input token × $2 + 1 output token × $10, per million.
+  expect(reply.metadata).toEqual({
+    usage: {
+      models: [{ model: 'claude-sonnet-5-5', input: 1, cacheRead: 0, cacheWrite: 0, output: 1, cost: 12 / 1e6 }],
+      cost: 12 / 1e6,
+      context: { used: 1, limit: 1_000_000 },
+    },
+  });
 });
 
 test('only one turn runs at a time per chat', async () => {

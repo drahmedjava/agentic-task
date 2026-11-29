@@ -202,7 +202,7 @@ function markUnfinishedTools(message: UIMessage, reason: string): UIMessage {
 
 const usageOf = (message: UIMessage) => (message.metadata as { usage?: ReplyUsage } | undefined)?.usage;
 
-/** The cost a harness reports itself: Claude Code per reply, OpenCode per model call. */
+/** The cost a harness reports itself: Claude Code a session total, OpenCode per model call. */
 type ProviderMetadata = Record<string, Record<string, unknown>>;
 
 function reportedCost(metadata: ProviderMetadata | undefined): number | undefined {

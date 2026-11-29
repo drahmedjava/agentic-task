@@ -7,7 +7,6 @@ export type ReplyUsage = {
   models: Array<{ model: string; input: number; cacheRead: number; cacheWrite: number; output: number; cost: number | null }>
   cost: number
   context: { used: number; limit: number } | null
-  reportedCost?: number
 }
 
 export const usageOf = (message: UIMessage) => (message.metadata as { usage?: ReplyUsage } | undefined)?.usage
@@ -76,9 +75,7 @@ export function ReplyUsageBadge({ usage }: { usage: ReplyUsage }) {
         )}
 
         <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-          Priced from our own per-model table.
-          {usage.reportedCost !== undefined &&
-            ` Total $${usage.cost.toFixed(4)}; the agent itself reports $${usage.reportedCost.toFixed(4)}. A small difference is its own side calls, which it doesn't itemize.`}
+          Priced from our own per-model table: ${usage.cost.toFixed(4)} in total.
           {usage.models.some((m) => m.cost === null) && ' Models without a price (–) are left out of the total.'}
         </p>
       </HoverCardContent>

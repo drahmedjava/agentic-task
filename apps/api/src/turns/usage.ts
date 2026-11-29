@@ -8,8 +8,12 @@ export type ReplyUsage = {
   cost: number;
   /** The last call's input against its model's context window. */
   context: { used: number; limit: number } | null;
-  /** The harness's own figure, when it reports one (Claude Code does): a cross-check. */
-  reportedCost?: number;
+  /**
+   * The harness's own cost figure, as it reports it: kept as raw data, not shown. Claude
+   * Code reports a running total for its whole session (so per reply only on a session's
+   * first reply); OpenCode prices with its own model catalogue.
+   */
+  harnessCost?: number;
 };
 
 /**
@@ -34,7 +38,7 @@ export class UsageMeter {
   constructor(previous?: ReplyUsage) {
     for (const { model, ...t } of previous?.models ?? []) this.models.set(model, t);
     this.context = previous?.context ?? null;
-    this.reported = previous?.reportedCost;
+    this.reported = previous?.harnessCost;
   }
 
   /** One model call. Each call is priced on its own (some prices depend on its size). */
@@ -53,7 +57,7 @@ export class UsageMeter {
     if (price) this.context = { used: t.input + t.cacheRead + t.cacheWrite, limit: price.context };
   }
 
-  /** The harness's own cost for this stretch of the reply, if it reports one. */
+  /** What the harness itself reports, if anything (see `harnessCost`). */
   reportCost(cost: number | undefined) {
     if (cost !== undefined) this.reported = (this.reported ?? 0) + cost;
   }
@@ -64,7 +68,7 @@ export class UsageMeter {
       models,
       cost: models.reduce((sum, m) => sum + (m.cost ?? 0), 0),
       context: this.context,
-      ...(this.reported !== undefined ? { reportedCost: this.reported } : {}),
+      ...(this.reported !== undefined ? { harnessCost: this.reported } : {}),
     };
   }
 }

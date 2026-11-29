@@ -115,6 +115,11 @@ export async function* step(parts: Part[], finishReason = 'stop'): AsyncGenerato
   yield { type: 'finish-step', finishReason, usage, response: {}, providerMetadata: undefined } as unknown as Part;
 }
 
+/** The end of a turn, as harnesses send it: usage for the reply is attached here. */
+export function finish(): Part {
+  return { type: 'finish', finishReason: 'stop', totalUsage: usage } as unknown as Part;
+}
+
 /** Resolves when the turn is stopped. */
 export const aborted = (signal?: AbortSignal) =>
   new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve(), { once: true }));

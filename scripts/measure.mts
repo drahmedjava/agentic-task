@@ -29,7 +29,7 @@ const FOLLOW_UP = 'Append a second line "there" to hello.txt, then reply with ju
 type ReplyUsage = {
   models: Array<{ model: string; input: number; cacheRead: number; cacheWrite: number; output: number; cost: number | null }>;
   cost: number;
-  reportedCost?: number;
+  harnessCost?: number;
 };
 
 function tokensOf(usage: ReplyUsage) {
@@ -153,6 +153,11 @@ const rows = results.map(({ harness, model, samples }) => {
     range(nth(0).map((t) => t.total), s),
     range(nth(0).map((t) => t.cost), usd),
     range(nth(1).map((t) => t.cost), usd),
+    // The agent's own figure on each chat's first turn (a fresh session, so its running
+    // total is that turn's cost): the cross-check against our price table.
+    nth(0)[0].usage.harnessCost === undefined
+      ? 'not reported'
+      : nth(0).map((t) => `${usd(t.usage.harnessCost!)} vs ${usd(t.cost)}`).join(', '),
     `${tokens(0)}; ${tokens(1)}`,
   ];
 });
@@ -162,8 +167,8 @@ const md = `# Numbers
 
 Measured with \`pnpm measure\` on ${date}: ${RUNS} runs per model, each in a new chat. Median (min–max).
 
-| Agent · model | Sandbox start | TTFT, first turn | TTFT, follow-up | Turn time, first turn | Cost, first turn | Cost, follow-up | Tokens (median: first; follow-up) |
-|---|---|---|---|---|---|---|---|
+| Agent · model | Sandbox start | TTFT, first turn | TTFT, follow-up | Turn time, first turn | Cost, first turn | Cost, follow-up | First turns: agent's own figure vs ours | Tokens (median: first; follow-up) |
+|---|---|---|---|---|---|---|---|---|
 ${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}
 
 ## How it is measured
@@ -174,6 +179,7 @@ ${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}
 - **Turn time**: until the stream ends. The task is the same small one every time (create a file: one tool call, a one-word answer), so it compares setups; it is not a benchmark of the models.
 - **Cost per turn**: what the app itself shows for the reply: every model call's tokens (as the harness reports them), priced by the API with its own table (\`apps/api/src/agents/prices.ts\`: Anthropic list prices; OpenRouter's prices from its model list on 2026-11-28). Uncached input, cache reads, cache writes and output are priced separately. Most of the input is the agent's own system prompt and tool definitions, which the providers cache after the first call.
   The harnesses report input tokens differently (Claude Code includes cached tokens in \`inputTokens\`, OpenCode sometimes doesn't); the API normalizes them before pricing.
+- **Cross-check**: Claude Code and OpenCode report a cost figure of their own, compared on each chat's first turn. Claude Code's (a running total for its session, so only a first turn compares directly) comes out about $0.0001 above ours: a small side call of its own that its stream doesn't itemize. OpenCode prices with its own model catalogue, so for OpenRouter models it can differ from OpenRouter's list prices, which our table uses (OpenRouter's actual price can also depend on the provider it routes to). Our Anthropic prices are checked against the price list by unit tests (\`apps/api/src/turns/usage.test.ts\`).
 - **Cold cache**: these runs found the providers' prompt cache warm (100% cache reads). When it has expired (5 minutes without a call), the first turn *writes* the agent's prompt (~37k tokens for Claude Code) to the cache instead: in an earlier run that turn cost $0.049 instead of $0.0045 on Sonnet 5.5. After that, turns cost about the same as a follow-up.
 - **Limits**: one machine, few runs, so these are indications, not percentiles. Calls the harness makes outside the turn's reported usage (if any) aren't counted.
 `;
