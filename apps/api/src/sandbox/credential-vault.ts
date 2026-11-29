@@ -33,22 +33,29 @@ export function toVaultEntries(rules: ReadonlyArray<HarnessV1RequestTransformati
   return { credentials, bindings };
 }
 
-/** Adds the rules' credentials to the sandbox's vault (creating it on first use). */
+/**
+ * Adds the rules' credentials to the sandbox's vault (creating it on first use). A host
+ * takes one binding, so a new rule for a host replaces the one before it: after switching
+ * agent, the new agent's placeholder for api.anthropic.com replaces the previous agent's.
+ */
 export async function addToVault(sandbox: Sandbox, rules: ReadonlyArray<HarnessV1RequestTransformation>) {
   const { credentials, bindings } = toVaultEntries(rules);
   if (credentials.length === 0) return;
   const vault = sandbox.credentialVault;
-  const existing = await vault.listCredentials().catch(() => null); // null: no vault yet
+  const existing = await vault.listBindings().catch(() => null); // null: no vault yet
   if (existing === null) {
     await vault.create({ credentials, bindings });
     return;
   }
-  const known = new Set(existing.map((c) => c.name));
-  const fresh = (entry: { name: string }) => !known.has(entry.name);
-  if (!credentials.some(fresh)) return;
+  const known = new Set(existing.map((b) => b.name));
+  const added = bindings.filter((b) => !known.has(b.name));
+  if (added.length === 0) return;
+  const hosts = new Set(added.flatMap((b) => b.match.hosts ?? []));
+  const replaced = existing.filter((b) => b.match?.hosts?.some((host) => hosts.has(host))).map((b) => b.name);
+  // Credentials and their bindings share names.
   await vault.patch({
-    credentials: { add: credentials.filter(fresh) },
-    bindings: { add: bindings.filter(fresh) },
+    credentials: { add: credentials.filter((c) => !known.has(c.name)), delete: replaced },
+    bindings: { add: added, delete: replaced },
   });
 }
 

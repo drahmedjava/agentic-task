@@ -45,4 +45,17 @@ describe('sandbox security', () => {
     });
     expect(scan.stdout.split('\n').map((n) => n.trim()).filter(Boolean)).toEqual(['0', '0']);
   }, 120_000);
+
+  it("replaces the previous agent's key rule when the chat switches agent", async () => {
+    // Two agents, one host: each harness session brings its own placeholder.
+    const rule = (placeholder: string) => ({
+      match: { host: 'api.anthropic.com', headers: [{ key: { exact: 'x-api-key' }, value: { exact: placeholder } }] },
+      transform: { headers: { 'x-api-key': 'sk-test-value' } },
+    });
+    await sb.addRequestTransformations([rule('aisdkhc_first')]);
+    await sb.addRequestTransformations([rule('aisdkhc_second')]); // the vault rejected this before
+    await sb.addRequestTransformations([rule('aisdkhc_second')]); // the same rule again: no change
+    const bindings = await sb.sandbox.credentialVault.listBindings();
+    expect(bindings.filter((b) => b.match?.hosts?.includes('api.anthropic.com'))).toHaveLength(1);
+  }, 60_000);
 });
