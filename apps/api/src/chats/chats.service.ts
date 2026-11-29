@@ -54,10 +54,13 @@ export class ChatsService {
   /** Inserts or replaces a message (an assistant message is saved again as it grows). */
   async saveMessage(chatId: string, message: UIMessage) {
     const values = { id: message.id, chatId, role: message.role, parts: message.parts };
-    await this.db
+    const saved = await this.db
       .insert(messages)
       .values(values)
-      .onConflictDoUpdate({ target: messages.id, set: { parts: values.parts } });
+      // Only a message of this same chat may be updated: ids come from the client.
+      .onConflictDoUpdate({ target: messages.id, set: { parts: values.parts }, setWhere: eq(messages.chatId, chatId) })
+      .returning({ id: messages.id });
+    if (saved.length === 0) throw new ConflictException('A message with this id belongs to another chat');
     await this.db.update(chats).set({ updatedAt: new Date() }).where(eq(chats.id, chatId));
   }
 
