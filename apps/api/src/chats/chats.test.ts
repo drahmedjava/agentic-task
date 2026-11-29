@@ -1,11 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { startTestApp } from '../../test/test-app.js';
+import { eq } from 'drizzle-orm';
+import { startTestApp, step, text, type FakeAgents } from '../../test/test-app.js';
+import { DB } from '../db/db.module.js';
+import { chats } from '../db/schema.js';
 
 let app: INestApplication;
 let api: Awaited<ReturnType<typeof startTestApp>>['api'];
+let agents: FakeAgents;
 
-beforeAll(async () => ({ app, api } = await startTestApp()));
+beforeAll(async () => ({ app, api, agents } = await startTestApp()));
 afterAll(() => app.close());
 
 const newChat = (body = { harness: 'claude-code', model: 'claude-sonnet-5-5' }) => api.json('POST', '/chats', body);
@@ -27,14 +31,42 @@ test('an unknown agent or model is rejected', async () => {
   expect((await api.call('POST', '/chats', { harness: 'nope', model: 'claude-sonnet-5-5' })).status).toBe(400);
 });
 
-test('agent and model can change until the first message, then they are fixed', async () => {
+test('switching agent mid-project: divider, fresh session with a transcript, never during a turn', async () => {
   const chat = await newChat();
-  const changed = await api.json('PATCH', `/chats/${chat.id}`, { harness: 'opencode', model: 'anthropic/claude-sonnet-5-5' });
-  expect(changed).toMatchObject({ harness: 'opencode', model: 'anthropic/claude-sonnet-5-5' });
+  // Before the first message: just a change, no divider.
+  await api.json('PATCH', `/chats/${chat.id}`, { harness: 'opencode', model: 'anthropic/claude-sonnet-5-5' });
+  expect(await api.json('GET', `/chats/${chat.id}/messages`)).toEqual([]);
 
-  await api.send(chat.id, { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] });
-  const locked = await api.call('PATCH', `/chats/${chat.id}`, { model: 'openrouter/deepseek/deepseek-v4.1-flash' });
-  expect(locked.status).toBe(409);
-  // Renaming still works.
-  expect((await api.call('PATCH', `/chats/${chat.id}`, { title: 'Renamed' })).status).toBe(200);
+  await api.send(chat.id, { id: `u-${crypto.randomUUID()}`, role: 'user', parts: [{ type: 'text', text: 'Build a todo app' }] });
+  const switched = await api.json('PATCH', `/chats/${chat.id}`, { harness: 'pi', model: 'anthropic/claude-haiku-5-5' });
+  expect(switched).toMatchObject({ harness: 'pi', model: 'anthropic/claude-haiku-5-5' });
+  const history = await api.json('GET', `/chats/${chat.id}/messages`);
+  expect(history.at(-1)).toMatchObject({
+    role: 'system',
+    parts: [{ type: 'data-switch', data: { to: { harness: 'pi', model: 'anthropic/claude-haiku-5-5' } } }],
+  });
+
+  // The new agent starts fresh and gets the chat so far in front of the new message.
+  let seen = '';
+  agents.script = async function* ({ messages }) {
+    seen = JSON.stringify(messages);
+    yield* step(text('Continuing.'));
+  };
+  await api.send(chat.id, { id: `u-${crypto.randomUUID()}`, role: 'user', parts: [{ type: 'text', text: 'Add a footer' }] });
+  expect(seen).toContain('User: Build a todo app');
+  expect(seen).toContain('switched the agent to pi');
+  expect(seen).toContain('Add a footer');
+
+  // Not while the agent is working.
+  await app.get(DB).update(chats).set({ activeStreamId: 'running' }).where(eq(chats.id, chat.id));
+  expect((await api.call('PATCH', `/chats/${chat.id}`, { model: 'anthropic/claude-sonnet-5-5' })).status).toBe(409);
+});
+
+test("a message id can't overwrite another chat's message", async () => {
+  const [a, b] = [await newChat(), await newChat()];
+  const message = { id: `u-${crypto.randomUUID()}`, role: 'user', parts: [{ type: 'text', text: 'Mine' }] };
+  await api.send(a.id, message);
+  const res = await api.call('POST', `/chats/${b.id}/messages`, { message: { ...message, parts: [{ type: 'text', text: 'Hijacked' }] } });
+  expect(res.status).toBe(409);
+  expect((await api.json('GET', `/chats/${a.id}/messages`))[0].parts).toEqual([{ type: 'text', text: 'Mine' }]);
 });

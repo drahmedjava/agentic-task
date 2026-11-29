@@ -16,6 +16,7 @@ import { ChatsService } from '../chats/chats.service.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 import { AgentSessions } from './agent-sessions.js';
 import { withAttachmentsInSandbox } from './attachments.js';
+import { withHandoff } from './handoff.js';
 import { ResumableStreams } from './resumable-streams.js';
 
 const generateMessageId = createIdGenerator({ prefix: 'msg', size: 16 });
@@ -102,12 +103,16 @@ export class TurnsService implements OnModuleInit {
             // Keys the adapters don't broker themselves (OpenRouter) go to the vault too.
             await sandbox.addRequestTransformations(credentialRules(chat.harness as HarnessId, chat.model));
             const agent = this.agents.get(chat.harness as HarnessId, chat.model);
-            session = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
+            const opened = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
+            session = opened.session;
+            // A fresh session in a chat with history (e.g. after switching agent) gets a transcript.
+            const earlier = history.filter((m) => m.id !== message.id);
+            const prompt = opened.fresh && message.role === 'user' && earlier.length ? withHandoff(message, earlier) : message;
             // The session holds the conversation; send only the new message (for an answer,
             // the harness takes the trailing tool result and continues the paused turn).
             const result = await agent.stream({
               session,
-              messages: await convertToModelMessages([await withAttachmentsInSandbox(sandbox, message)]),
+              messages: await convertToModelMessages([await withAttachmentsInSandbox(sandbox, prompt)]),
               abortSignal: abort.signal,
             });
             writer.merge(

@@ -64,7 +64,7 @@ export default function App() {
             <ChatView
               chat={active}
               agents={agents}
-              onAgentChange={(harness, model) => void chats.update(active.id, { harness, model })}
+              onAgentChange={(harness, model) => chats.update(active.id, { harness, model })}
               onTurnEnd={() => {
                 void chats.refresh()
                 setTurnsEnded((n) => n + 1)

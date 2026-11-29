@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { UIMessage } from 'ai';
 import { asc, desc, eq } from 'drizzle-orm';
 import { isSupported } from '../agents/catalog.js';
 import { InjectDb, type Db } from '../db/db.module.js';
-import { chats, messages, sandboxes } from '../db/schema.js';
+import { agentSessions, chats, messages, sandboxes } from '../db/schema.js';
 import { SandboxService } from '../sandbox/sandbox.service.js';
 
 @Injectable()
@@ -70,8 +71,10 @@ export class ChatsService {
   }
 
   /**
-   * Renames the chat and/or changes its agent and model. The agent and model are fixed once
-   * the first message is sent: the agent's session (its memory) belongs to that harness.
+   * Renames the chat and/or switches its agent and model, also mid-project. An agent's
+   * session belongs to its harness and model, so after a switch the next turn starts a
+   * fresh one, which gets a transcript of the chat (TurnsService). The files stay: same
+   * sandbox. The switch is recorded in the chat as a divider message.
    */
   async update(id: string, changes: { title?: string; harness?: string; model?: string }) {
     const chat = await this.get(id);
@@ -79,8 +82,16 @@ export class ChatsService {
     const model = changes.model ?? chat.model;
     if (harness !== chat.harness || model !== chat.model) {
       if (!isSupported(harness, model)) throw new BadRequestException('Unsupported harness/model');
+      if (chat.activeStreamId) throw new ConflictException('The agent is still working; switch when it is done');
       const [first] = await this.db.select({ id: messages.id }).from(messages).where(eq(messages.chatId, id)).limit(1);
-      if (first) throw new ConflictException('The agent and model are fixed once the chat has messages');
+      if (first) {
+        await this.db.delete(agentSessions).where(eq(agentSessions.chatId, id));
+        await this.saveMessage(id, {
+          id: `switch-${randomUUID()}`,
+          role: 'system',
+          parts: [{ type: 'data-switch', data: { from: { harness: chat.harness, model: chat.model }, to: { harness, model } } }],
+        });
+      }
     }
     const [updated] = await this.db
       .update(chats)

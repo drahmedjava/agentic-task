@@ -38,7 +38,7 @@ Everything binds to `127.0.0.1`: there is no login, so nothing is reachable from
 
 ## Using it
 
-1. **New chat**, then pick the agent and model in the composer (fixed after the first message).
+1. **New chat**, then pick the agent (Claude Code, OpenCode or Pi) and model in the composer. You can switch later too: the files stay, and the new agent gets a summary of the chat.
 2. Ask for an app, for example "build a counter app with Vite". The agent works in `/workspace` and starts the dev server on :8080. The **Preview** tab shows it live; **Files** shows what it wrote, read-only.
 3. Attach images or files with the paperclip. **Stop** ends a turn and keeps what it did. If the agent asks a question, answer it inline.
 
@@ -72,7 +72,7 @@ Where to look:
 | Must-have | Notes |
 |---|---|
 | Chats | Create, open, rename and delete from the sidebar. Stored in Postgres: a reload or backend restart loses nothing. |
-| Agent and model per chat | Claude Code (Sonnet 5.5, Opus 5.5, Haiku 5.5) and OpenCode (Sonnet 5.5; GPT-6.2 Sol, Gemini 4 Carbon and DeepSeek V4.1 Flash via OpenRouter). |
+| Agent and model per chat | Claude Code (Sonnet, Opus, Haiku 5.5), OpenCode and Pi (both: Sonnet, Opus, Haiku 5.5, plus GPT-6.2 Sol, Gemini 4 Carbon and DeepSeek V4.1 Flash via OpenRouter). |
 | Streaming | Text, reasoning and collapsible tool calls, rendered with AI Elements. |
 | Stop | Ends the turn cleanly, including mid-tool-call; the partial answer is kept. |
 | Refresh mid-answer | The stream resumes from Redis. |
@@ -93,7 +93,7 @@ Where to look:
 **Stretch goals** (planned in `docs/PLAN.md`, phase 6):
 
 - 🔐 **Keys never enter the sandbox: done.** The sandbox only gets placeholder keys; OpenSandbox's Credential Vault, in an egress sidecar outside the container, swaps in the real ones as requests leave. Outbound traffic is denied except for model APIs, npm, PyPI and GitHub. The brief's target holds: the agent's own `env`, and a scan of every process and file in the sandbox, show no real key.
-- 🔀 More agents and models: next (Pi as a third harness, switching harness mid-project).
+- 🔀 **More agents and models: done.** Three harnesses (Claude Code, OpenCode, Pi) with 3 to 6 models each. Switching agent or model mid-project keeps the sandbox and all its files; the new agent starts with a transcript of the chat (tested: OpenCode read the file Pi wrote and knew the chat's first request).
 - 💸 Tokens and cost: after that.
 
 ## Numbers

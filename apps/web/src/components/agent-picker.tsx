@@ -11,7 +11,7 @@ type Props = {
   agents: Agent[]
   harness: string
   model: string
-  /** Once the chat has messages its agent and model are fixed (shown, not changeable). */
+  /** While the agent works the choice can't change. */
   locked: boolean
   onChange: (harness: string, model: string) => void
 }
@@ -19,7 +19,7 @@ type Props = {
 /** The agent (harness) and model pickers in the composer. */
 export function AgentPicker({ agents, harness, model, locked, onChange }: Props) {
   const agent = agents.find((a) => a.id === harness)
-  const title = locked ? 'Fixed once the chat has messages' : undefined
+  const title = locked ? "Can't switch while the agent is working" : undefined
   // Radix renders a hidden native <select> for forms. The composer clears its form after
   // sending (form.reset()), which would snap these back to their first option and save
   // that. Tying them to a form id that doesn't exist keeps them out of that reset.

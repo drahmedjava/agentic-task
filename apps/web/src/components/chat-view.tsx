@@ -14,13 +14,14 @@ import {
 import { AddAttachmentButton, ComposerAttachments, MAX_FILE_SIZE, MAX_FILES, MessageAttachments } from '@/components/message-attachments'
 import { MessagePart } from '@/components/message-parts'
 import { AgentPicker } from '@/components/agent-picker'
+import { SwitchDivider } from '@/components/switch-divider'
 import { api, type Agent, type ChatSummary } from '@/lib/api'
 
 /** Loads the chat's saved messages, then hands them to the live conversation. */
 type ChatViewProps = {
   chat: ChatSummary
   agents: Agent[]
-  onAgentChange: (harness: string, model: string) => void
+  onAgentChange: (harness: string, model: string) => Promise<void>
   onTurnEnd: () => void
 }
 
@@ -91,25 +92,29 @@ function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd }: ChatViewP
           {messages.length === 0 && (
             <ConversationEmptyState title="What should we build?" description="Describe an app; the agent builds it in this chat's sandbox." />
           )}
-          {messages.map((message, i) => (
-            <Message key={message.id} from={message.role}>
-              <MessageContent>
-                <MessageAttachments message={message} />
-                {message.parts.map((part, j) => (
-                  <MessagePart
-                    key={j}
-                    part={part}
-                    streaming={busy && i === messages.length - 1}
-                    onAnswer={
-                      !busy && i === messages.length - 1
-                        ? (toolCallId, output) => void addToolOutput({ tool: 'askUserQuestions', toolCallId, output })
-                        : undefined
-                    }
-                  />
-                ))}
-              </MessageContent>
-            </Message>
-          ))}
+          {messages.map((message, i) =>
+            message.role === 'system' ? (
+              <SwitchDivider key={message.id} message={message} agents={agents} />
+            ) : (
+              <Message key={message.id} from={message.role}>
+                <MessageContent>
+                  <MessageAttachments message={message} />
+                  {message.parts.map((part, j) => (
+                    <MessagePart
+                      key={j}
+                      part={part}
+                      streaming={busy && i === messages.length - 1}
+                      onAnswer={
+                        !busy && i === messages.length - 1
+                          ? (toolCallId, output) => void addToolOutput({ tool: 'askUserQuestions', toolCallId, output })
+                          : undefined
+                      }
+                    />
+                  ))}
+                </MessageContent>
+              </Message>
+            ),
+          )}
           {error && <p className="text-sm text-destructive">{error.message}</p>}
         </ConversationContent>
         <ConversationScrollButton />
@@ -144,8 +149,12 @@ function LiveChat({ chat, initial, agents, onAgentChange, onTurnEnd }: ChatViewP
                 agents={agents}
                 harness={chat.harness}
                 model={chat.model}
-                locked={messages.length > 0 || busy}
-                onChange={onAgentChange}
+                locked={busy}
+                onChange={async (harness, model) => {
+                  await onAgentChange(harness, model)
+                  // A switch mid-chat adds a divider message on the server.
+                  if (messages.length) setMessages(await api.messages(chatId))
+                }}
               />
               {attachError && <span className="text-xs text-destructive">{attachError}</span>}
             </PromptInputTools>

@@ -8,7 +8,7 @@ One page. The long form, with mechanics and measurements, is in [docs/DESIGN-NOT
 - **Pre-installed harness bridges.** Without them, each new chat's first answer waited 85–103 s for a `pnpm install` inside the sandbox; now it's 3 s. The image takes the bridge files from the pinned packages, so an upgrade can only make it slow, never break it.
 - **The answer is saved at every step, and streamed through Redis.** A refreshed page replays the stream and keeps following it. A backend crash loses at most the step in progress. On restart, interrupted turns are closed and their cut-off tool calls marked; the turn left behind in the sandbox stops after 60 s. *Limit:* this cleanup assumes a single API instance.
 - **Agent questions are host-answered tool calls.** The turn pauses with the question saved and the agent session parked. The answer continues the same turn in the same message, even after a refresh or a backend restart.
-- **Harness and model are fixed after the first message,** because an agent's session belongs to its harness. The composer pickers change them before that.
+- **Three harnesses; switch agent or model mid-project.** Claude Code, OpenCode and Pi, each with Claude models plus GPT, Gemini and DeepSeek via OpenRouter (except Claude Code). Pi runs its agent loop in the API process and uses the sandbox only for files and shell, so it needs no bridge and its key never gets near the sandbox. An agent's session can't move between harnesses, so a switch keeps the sandbox (all files) and starts a fresh session that gets a transcript of the chat (last 12k characters: text, tool names, attachments). The chat shows a divider. Not allowed while a turn runs.
 - **OpenRouter goes through OpenCode's own provider,** because the adapter only forwards keys for providers it knows. Each sandbox receives only the key its model needs. "Latest" models were checked on openrouter.ai on 2026-11-28; adding a model is one line in the catalog.
 - **The preview loads the sandbox's published port directly.** There's no proxy, so asset paths and hot reload just work. *Limit:* it only works on the machine running Docker.
 - **Files tab reads on demand.** It refreshes when a turn ends, not live. Binary and large files are described rather than shown, and paths can't leave `/workspace`.
@@ -26,7 +26,6 @@ One page. The long form, with mechanics and measurements, is in [docs/DESIGN-NOT
 ## With another week
 
 1. **Tokens and cost in the UI.** Usage already arrives on each answer (`pnpm measure` reads it). I'd store it on the message and show a per-answer breakdown and a running chat total from our own price table.
-2. **More agents,** for example Codex or Pi, and switching harness mid-project while keeping the files.
-3. **Several API instances.** Move turn ownership and interrupted-turn cleanup from memory into Redis.
-4. **Idle stop and resume** through `ChatStorage` with object storage, and real volume deletion through the Docker API.
-5. **Playwright tests** for the must-have checklist, and a preview proxy so it works when deployed remotely.
+2. **Several API instances.** Move turn ownership and interrupted-turn cleanup from memory into Redis.
+3. **Idle stop and resume** through `ChatStorage` with object storage, and real volume deletion through the Docker API.
+4. **Playwright tests** for the must-have checklist, and a preview proxy so it works when deployed remotely.
