@@ -15,6 +15,8 @@ export const CATALOG = {
     label: 'OpenCode',
     models: [
       { id: 'anthropic/claude-sonnet-5-5', label: 'Sonnet 5.5 (Anthropic)' },
+      { id: 'anthropic/claude-opus-5-5', label: 'Opus 5.5 (Anthropic)' },
+      { id: 'anthropic/claude-haiku-5-5', label: 'Haiku 5.5 (Anthropic)' },
       // Through OpenRouter (OPENROUTER_API_KEY). Ids as listed at openrouter.ai/models.
       { id: 'openrouter/openai/gpt-6.2-sol', label: 'GPT-6.2 Sol (OpenRouter)' },
       { id: 'openrouter/google/gemini-4-carbon', label: 'Gemini 4 Carbon (OpenRouter)' },
@@ -29,6 +31,10 @@ export const CATALOG = {
       { id: 'anthropic/claude-sonnet-5-5', label: 'Sonnet 5.5' },
       { id: 'anthropic/claude-opus-5-5', label: 'Opus 5.5' },
       { id: 'anthropic/claude-haiku-5-5', label: 'Haiku 5.5' },
+      // Pi's built-in openrouter provider (OPENROUTER_API_KEY, read in the API process).
+      { id: 'openrouter/openai/gpt-6.2-sol', label: 'GPT-6.2 Sol (OpenRouter)' },
+      { id: 'openrouter/google/gemini-4-carbon', label: 'Gemini 4 Carbon (OpenRouter)' },
+      { id: 'openrouter/deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (OpenRouter)' },
     ],
   },
 } as const satisfies Record<string, { label: string; models: readonly { id: string; label: string }[] }>;

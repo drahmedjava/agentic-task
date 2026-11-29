@@ -100,7 +100,7 @@ export class TurnsService implements OnModuleInit {
           try {
             const sandbox = await this.sandboxes.ensure(chatId);
             // Keys the adapters don't broker themselves (OpenRouter) go to the vault too.
-            await sandbox.addRequestTransformations(credentialRules(chat.model));
+            await sandbox.addRequestTransformations(credentialRules(chat.harness as HarnessId, chat.model));
             const agent = this.agents.get(chat.harness as HarnessId, chat.model);
             session = await this.agentSessions.open(chatId, agent, sandbox, abort.signal);
             // The session holds the conversation; send only the new message (for an answer,

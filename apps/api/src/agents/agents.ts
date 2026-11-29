@@ -47,8 +47,9 @@ const OPENROUTER_PLACEHOLDER = 'aisdkhc_openrouter_brokered_outside_the_sandbox'
  * Credential rules we add ourselves, for providers the harness adapters don't broker:
  * requests to openrouter.ai carrying the placeholder get the real key, outside the sandbox.
  */
-export function credentialRules(model: string): HarnessV1RequestTransformation[] {
-  if (!model.startsWith('openrouter/')) return [];
+export function credentialRules(harness: HarnessId, model: string): HarnessV1RequestTransformation[] {
+  // Only OpenCode calls OpenRouter from inside the sandbox (Pi calls it from the API process).
+  if (harness !== 'opencode' || !model.startsWith('openrouter/')) return [];
   return [
     {
       match: {
