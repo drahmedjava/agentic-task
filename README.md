@@ -134,4 +134,3 @@ Sandbox start includes the egress sidecar and credential proxy that keep keys ou
 - [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md): the long form, with measurements.
 - [docs/NUMBERS.md](docs/NUMBERS.md): TTFT, sandbox start, cost per turn, and how they're measured.
 - [docs/AI-USAGE.md](docs/AI-USAGE.md): how I used AI tools.
-- [docs/PLAN.md](docs/PLAN.md): the plan, commit by commit, and the must-have checklist.
