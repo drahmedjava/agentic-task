@@ -1,5 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { eq, inArray } from 'drizzle-orm';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { sandboxes, type Sandbox } from '../db/schema.js';
 import { volumeChatStorage, type ChatStorage } from './chat-storage.js';
@@ -22,7 +22,7 @@ export type SandboxState = Pick<Sandbox, 'status' | 'error'>;
  * creating a new container.
  */
 @Injectable()
-export class SandboxService {
+export class SandboxService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SandboxService.name);
   // Live sessions in this process, and in-flight ensure() calls so concurrent
   // callers share one container.
@@ -32,6 +32,27 @@ export class SandboxService {
   private readonly storage: ChatStorage = volumeChatStorage;
 
   constructor(@InjectDb() private readonly db: Db) {}
+
+  /**
+   * After a restart (of the API, Docker or the machine), a chat's row can say "ready" while
+   * its container is gone. Such chats become "stopped", with no sandbox id, so the sidebar
+   * tells the truth; nothing starts until the chat is opened. A row left "starting" was cut
+   * off mid-create: its leftover container, if any, is removed too.
+   */
+  async onApplicationBootstrap() {
+    const rows = await this.db.query.sandboxes.findMany({ where: inArray(sandboxes.status, ['ready', 'starting']) });
+    const stopped = await Promise.all(
+      rows.map(async ({ chatId, status, sandboxId }) => {
+        // Running or outdated (replaced at its next start) stays; so does one we can't check.
+        if (status === 'ready' && (await liveness(sandboxId)) !== 'gone') return false;
+        if (status === 'starting') await killOpenSandboxes({ chatId }).catch(() => {});
+        await this.save(chatId, { status: 'stopped', sandboxId: null, error: null });
+        return true;
+      }),
+    );
+    const count = stopped.filter(Boolean).length;
+    if (count) this.logger.log(`${count} chat(s) had no running sandbox; marked stopped until opened`);
+  }
 
   /** Returns the chat's running sandbox, reattaching to it or creating one if needed. */
   ensure(chatId: string): Promise<OpenSandboxSession> {
@@ -55,11 +76,7 @@ export class SandboxService {
     if (this.pending.has(chatId) && row?.status !== 'ready') return { status: 'starting', error: null };
     if (!row) return null;
 
-    // "starting" with nothing in flight means the backend restarted mid-create: start again.
-    if (row.status === 'starting') {
-      this.ensure(chatId).catch(() => {});
-      return toState(row);
-    }
+    // "stopped" waits for the chat to be opened (POST /sandbox), "error" for Restart.
     if (row.status !== 'ready') return toState(row);
 
     const live = await liveness(row.sandboxId);
